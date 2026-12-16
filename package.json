@@ -1,0 +1,50 @@
+{
+  "name": "wh3-crown-council",
+  "version": "0.9.7-beta.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build && node tools/pack.mjs && node tools/portal.mjs && node tools/atlas.mjs",
+    "start": "node server/index.ts",
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "local:start": "node tools/service.mjs start",
+    "local:stop": "node tools/service.mjs stop",
+    "e2e": "node tests/service.mjs && node tests/browser.mjs && node tests/chat.mjs && node tests/field.mjs && node tests/portal.mjs && node tests/realms.mjs && node tests/mcp.mjs",
+    "verify": "npm run build && npm test && npm run e2e",
+    "bridge": "node tools/pack.mjs",
+    "workshop": "node tools/pack.mjs --workshop",
+    "release": "npm run build && node tools/release.mjs",
+    "verify:release": "node tools/verify-release.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/lzma": "^1.5.3",
+    "lucide-react": "^1.92.0",
+    "openai": "^7.74.1",
+    "partial-json": "0.1.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fengari": "^0.1.5",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VenBls/wh3-crown-council.git"
+  }
+}

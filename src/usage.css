@@ -1,0 +1,26 @@
+.usage{font-variant-numeric:tabular-nums}
+.usagePeriod{display:flex;margin-bottom:16px;gap:6px}
+.usagePeriod button{flex:1}
+.usagePeriod button[aria-pressed=true]{color:var(--gold);background:#cfb47712;border-color:#ae9266}
+.usageTotals{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px}
+.usageTotals div{min-width:0}
+.usageTotals strong{display:block;font-size:clamp(16px,4vw,23px);font-weight:500;overflow-wrap:anywhere}
+.usageTotals strong:first-of-type{line-height:1.45;margin:4px 0}
+.usageTotals div:first-child strong,.usage details b{color:var(--gold)}
+.usageSplit{margin:16px 0 20px}
+.usageSplit>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.usageSplit span:first-child{color:var(--green)}
+.usageSplit span:last-child{color:var(--gold)}
+.usageTrack{margin-block:6px;border-radius:2px;overflow:hidden;height:5px;background:var(--gold)}
+.usageTrack i{background:var(--green)}
+.usage details{border-top:1px solid var(--line)}
+.usage details[open]{padding-bottom:12px}
+.usage details .usageSplit{margin:7px 0 0}
+.usage summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;padding:12px 0}
+.usage summary span{flex:1;min-width:0;overflow-wrap:anywhere}
+.usage summary small{display:block;margin-top:3px}
+.usage summary b{font-weight:500}
+.usage summary svg{width:16px;color:var(--muted)}
+.usage details[open] svg{transform:rotate(180deg)}
+.usageMore{width:100%}
+.usageNote{display:block;margin-top:10px;padding-top:14px;border-top:1px solid var(--line)}

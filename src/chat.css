@@ -1,0 +1,42 @@
+.composer{position:relative;flex-shrink:0}
+.rollCall.bare{display:flex;gap:6px;align-items:center;min-width:0;max-width:55%;margin-left:-4px;color:#b7cadd;font-size:13px}
+.rollCall>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rollCall.bare svg{width:16px;height:16px;flex-shrink:0}
+.rollCall.bare:hover,.rollCall.bare[aria-expanded=true]{color:var(--gold)}
+.mentionMenu{position:absolute;left:18px;bottom:calc(100% - 36px);z-index:6;border:1px solid #65553e;border-radius:8px;background:#122130;box-shadow:0 14px 40px #030913b8;max-width:calc(100% - 34px);width:356px;padding:6px}
+.mentionMenu>.line{padding:2px 10px 6px;border-bottom:1px solid #344352;font-size:13px;color:var(--gold)}
+.mentionMenu>.line button{font-size:13px}
+.mentionMenu>.scroll{max-height:min(32dvh,260px)}
+.mentionMenu .scroll>button{width:100%;justify-content:flex-start;background:transparent;font-size:14px;gap:9px;border:1px solid transparent;padding:6px 10px}
+.mentionMenu .scroll>button>span:not(.allMark,.face),.mentionMenu .scroll>button>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mentionMenu .scroll>.on,.mentionMenu .scroll button:hover,.mentionMenu .scroll>.hover{color:#f0cd8a;background:#263749}
+.mentionMenu .scroll>small{padding:10px}
+.allMark{color:var(--gold);flex:0 0 29px;display:grid;place-items:center}
+.receiving:after{content:"";display:inline-block;margin-left:3px;width:2px;height:.95em;vertical-align:text-bottom;background:var(--gold);animation:pulseTip 1s ease-out infinite}
+@keyframes pulseTip{50%{opacity:0}}
+.thinking,.retrySpeech{font-size:13px;gap:9px;display:flex;align-items:center;justify-content:flex-start;padding:6px 0 15px}
+.retrySpeech{flex-wrap:wrap}
+.thinking button,.retrySpeech button{margin-left:auto;color:var(--gold);font-size:13px}
+@media(prefers-reduced-motion:reduce){.receiving:after{animation:none}}
+@media(max-width:750px){.mentionMenu{left:12px;width:calc(100% - 24px);max-width:none}.rollCall.bare{max-width:57%}.thinking{font-size:12px}.rollCall.bare span{font-size:12px}}
+.waitingLines{margin:2px 18px 5px;padding:5px 12px;border:1px solid #445561;border-radius:7px;background:#1c2b3c;font-size:12px;color:var(--gold)}.waitingLines .line{min-width:0;gap:8px}.waitingLines small{min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.waitingLines .bare{padding:2px 3px;font-size:12px;flex:none;min-height:22px}.waitingLines .scroll{max-height:70px}.waitingLines strong{font-weight:500}
+@media(max-width:750px){.waitingLines{margin:3px 10px}}
+.speech .requestField{display:flex;margin:8px 0 4px;color:var(--gold);font-size:13px}
+.turnBtns button.heldButton{color:var(--gold);border-color:#685640}
+.heldMessage textarea{display:block;margin:10px 0;resize:vertical;width:100%}.heldMessage small{display:block;overflow-wrap:anywhere}.modal .saveFilter{width:100%}
+@media(max-width:720px){.turnBtns:has(.heldButton){flex-wrap:wrap}}
+.callReceipt{display:block;text-align:right;margin-top:5px;color:#a4b9cb;line-height:1.45;font-size:12px;overflow-wrap:anywhere}
+.callReceipt:empty{display:none}.thinking small{flex:none}.thinking .nextUp{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thinking button{flex:none}.thinking{overflow-wrap:anywhere}@media(max-width:640px){.thinking .nextUp{display:none}}
+.composeBox{container-type:inline-size}
+.discuss.bare{flex:none;display:flex;align-items:center;gap:5px;font-size:13px;color:#b8cada;padding:3px 2px}
+.discuss i{border-radius:3px;width:14px;height:14px;border:1px solid #6d879a;display:grid;place-items:center}
+.discuss i svg{width:12px;height:12px}.discuss:hover,.discuss[aria-pressed=true]{color:var(--gold)}
+.discuss[aria-pressed=true] i{border-color:var(--gold);background:#403523}
+@container(max-width:500px){.composeBox .keyHint{display:none}.composeBox footer{gap:7px}.composeBox .rollCall.bare{max-width:39%}}
+@container(max-width:350px){.composeBox footer{padding-inline:8px;gap:4px}.composeBox .send{min-width:auto;gap:4px;padding-inline:7px;white-space:nowrap}.composeBox .send svg{display:none}.composeBox .discuss.bare{font-size:12px}.composeBox .rollCall.bare{gap:3px}.composeBox .rollCall.bare svg:last-child{display:none}}
+
+.seatChoice{display:flex;align-items:center;gap:12px;padding:5px 14px;background:color-mix(in srgb,var(--gold) 6%,transparent);border-bottom:1px solid var(--line);line-height:1.5}
+.seatChoice .discuss{font-weight:600}
+.seatChoice small{font-size:12px;text-wrap:pretty}
+@container(max-width:380px){.seatChoice{gap:7px;padding-inline:8px}.seatChoice small{font-size:11px}}

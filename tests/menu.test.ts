@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import type {Campaign,Live} from '../shared/model.ts'
+
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc-frontend-'))
+process.env.COUNCIL_HOME=dir
+process.env.WH3_ROOT=dir
+process.env.WH3_SAVES=path.join(dir,'The Creative Assembly','Warhammer3')
+const {menuState,verifyArrival,acceptArrival,loadFromMenu,loadPending,decideVersion,warningTicket}=await import('../server/menu.ts')
+const {scan}=await import('../server/saves.ts')
+const {match,here,liveState,status}=await import('../server/bridge.ts')
+const {liveCampaign}=await import('../server/council.ts')
+const {canBoot,bootAttempt,matchesBoot,boot}=await import('../server/launch.ts')
+test('只允许已知 Steam 安装启动。确认绑定原档案、文件与内容，过期不能继续',async()=>{
+ assert(!canBoot())
+ await assert.rejects(boot('file','hash','archive'),/Steam/)
+ const t=bootAttempt('file','hash','archive')
+ assert(matchesBoot(t,t.id,'file','hash','archive'))
+ assert(!matchesBoot(t,'other','file','hash','archive'))
+ assert(!matchesBoot(t,t.id,'new','hash','archive'))
+ assert(!matchesBoot(t,t.id,'file','new','archive'))
+ assert(!matchesBoot(t,t.id,'file','hash','new'))
+ assert(!matchesBoot({...t,expires:Date.now()-1},t.id,'file','hash','archive'))
+})
+fs.writeFileSync(here('state'),['CC1 campaign 1111-2 ccsave1111-1-2 elf 2 3 1 6100 1200','R town prov 0 1','R port prov 0 2','END 3'].join('\n').replaceAll(' ','\t'))
+const active=liveState()!
+const save={...liveCampaign(active),token:active.token,source:'save',file:'伊泰恩甲.20000000001.save',digest:'f'.repeat(64)} as Campaign
+const pair={...save,towns:save.towns.map(t=>t.key)}
+test('核对同回合分支的存档标记、国库与领地，快照绝不获得实机权限',()=>{
+ assert.equal(pair.towns.length,2)
+ assert.equal(verifyArrival({...active,towns:active.towns.toReversed()},pair),'matched')
+ assert.equal(verifyArrival(active,{...pair,token:undefined}),'unlinked')
+ assert.equal(verifyArrival(active,{...pair,token:'-'}),'unlinked')
+ assert(match(save,active))
+ assert.equal(status(save).match,false)
+ const variants:Partial<Live>[]=[{token:'ccsave1111-2-1'},{turn:4},{faction:'enemy'},{kind:'battle'},{gold:8932},
+    {towns:active.towns.slice(1)},{towns:[active.towns[0],active.towns[0]]}]
+ for(const diff of variants){
+   const other={...active,...diff}
+   assert.equal(verifyArrival(other,pair),'mismatch')
+   assert(!match(save,other))
+ }
+})
+test('载入只接受新鲜主菜单与未变化的本地文件，不能重放或跨窗口接错档案',()=>{
+ const local=path.join(process.env.WH3_SAVES!,'save_games')
+ fs.mkdirSync(local,{recursive:true})
+ const writeMenu=(id='-',result='idle',ready=1)=>fs.writeFileSync(here('menu'),['CCM3','123-1','4',ready,id,result,'END'].join('\t')+'\n')
+ fs.writeFileSync(path.join(local,save.file!),Buffer.alloc(100))
+ const key=scan()[0].key
+ writeMenu()
+ assert(menuState(save,null)?.ready)
+ assert(!menuState(save,active)?.ready)
+ fs.utimesSync(here('menu'),new Date(),new Date(Date.now()-3500))
+ assert(!menuState(save,null))
+ writeMenu()
+ assert.throws(()=>loadFromMenu(save,null,key,'111-9'))
+ assert.throws(()=>loadFromMenu({...save,multi:true},null,key,'123-1'))
+ assert.throws(()=>loadFromMenu({...save,source:'live'},null,key,'123-1'))
+ assert.throws(()=>loadFromMenu(save,null,'wrong','123-1'))
+ assert.throws(()=>loadFromMenu(save,active,key,'123-1'))
+ assert(!fs.existsSync(here('load')))
+ const declined=loadFromMenu(save,null,key,'123-1')
+ writeMenu(declined,'version',0)
+ assert.equal(menuState(save,null)?.request?.stage,'version')
+ assert.throws(()=>decideVersion({...save,digest:'0'.repeat(64)},null,declined,true))
+ assert.throws(()=>decideVersion({...save,file:'另一个.save'},null,declined,true))
+ assert.throws(()=>decideVersion(save,null,'expired',true))
+ assert(!fs.existsSync(here('version')))
+ decideVersion(save,null,declined,false)
+ assert.deepEqual(fs.readFileSync(here('version'),'utf8').trimEnd().split('\t'),['CCV1','123-1',declined,'4','0','END'])
+ assert.throws(()=>decideVersion(save,null,declined,true))
+ assert(!loadPending())
+ assert.throws(()=>warningTicket(save,active,declined))
+ writeMenu()
+ const id=loadFromMenu(save,null,key,'123-1')
+ const sent=fs.readFileSync(here('load'),'utf8').trimEnd().split('\t')
+ assert.equal(sent.length,10)
+ assert.deepEqual(sent.slice(4,7),[id,save.file,'2'])
+ assert.match(sent[7],/^\d{14}$/)
+ assert.deepEqual(sent.slice(8),[save.name,'END'])
+ assert(!sent.join().includes(dir))
+ assert(loadPending())
+ assert(!menuState({...save,id:'other'},null)?.request)
+ assert.equal(menuState(save,null)?.request?.stage,'sent')
+ assert.throws(()=>loadFromMenu(save,null,key,'123-1'))
+ writeMenu(id,'selecting',0)
+ assert.equal(menuState(save,null)?.request?.stage,'selecting')
+ assert(loadPending())
+ writeMenu(id,'version',0)
+ assert(loadPending())
+ assert.throws(()=>decideVersion(save,null,declined,true))
+ decideVersion(save,null,id,true)
+ assert.throws(()=>decideVersion(save,null,id,true))
+ assert.deepEqual(fs.readFileSync(here('version'),'utf8').trimEnd().split('\t'),['CCV1','123-1',id,'4','1','END'])
+ writeMenu(id,'loading',0)
+ assert.equal(menuState(save,null)?.request?.stage,'loading')
+ assert.throws(()=>acceptArrival(save,null,id))
+ assert.equal(menuState(save,active)?.request?.stage,'matched')
+ assert(!loadPending())
+ assert.throws(()=>acceptArrival(save,active,'another'))
+ assert.throws(()=>acceptArrival(save,{...active,turn:4},id))
+ assert.equal(menuState(save,null)?.request?.stage,'matched')
+ acceptArrival(save,active,id)
+ assert.throws(()=>acceptArrival(save,active,id))
+ assert(!fs.existsSync(here('command')))
+ writeMenu()
+ const second=loadFromMenu(save,null,key,'123-1')
+ assert.equal(menuState(save,{...active,token:'ccsave1111-9-1'})?.request?.stage,'mismatch')
+ assert.throws(()=>acceptArrival(save,active,second))
+})

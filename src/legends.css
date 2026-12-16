@@ -1,0 +1,46 @@
+.dynasty>.line{margin:10px 0 17px;gap:12px}
+.dynasty>.line svg,.lifeBook>.line>svg,.lordStrip strong,.dynasty>.line strong,.lordLatest svg,.lifeLine time{color:var(--gold)}
+.lordGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:var(--gap)}
+.lordCard{overflow:hidden;display:flex;flex-direction:column;min-height:315px}
+.lordBanner{min-height:144px;padding:22px;background-size:cover;background-position:center 41%;display:flex;align-items:center;gap:20px}
+.lordBanner>div{min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.lordBanner h3{font:700 25px/1.4 var(--serif);letter-spacing:2px;margin-block:5px;color:#fff3d3}
+.lordBanner small{color:var(--gold);letter-spacing:1px}
+.lordBody,.lifeBook{display:flex;flex-direction:column;gap:12px}
+.lordBody{padding:14px 21px 19px;flex:1}
+.lordBody>p,.lordLatest,.lifeLine p{line-height:1.8;font-size:13px;color:#c9d0db}
+.lordBody>p,.lifeLine p{margin:0}
+.lordLatest{display:flex;gap:9px;margin-bottom:6px}
+.lordLatest>svg{flex:none;margin-top:2px}
+.lordLatest small,.lordStrip small{display:block}
+.lordTools{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.lordTools button{font-size:13px;padding:8px 10px}
+.lordStrip,.lifeBook{border:1px solid var(--line);background:linear-gradient(113deg,color-mix(in srgb,var(--hue,#263445) 30%,#101722),#141d2a70);border-radius:6px;padding:12px 15px}
+.lordStrip{margin-top:12px;gap:12px}
+.lifeLine{padding:8px 0;display:grid;grid-template-columns:6em 1fr;gap:8px;font-size:13px}
+.lifeLine+.lifeLine{border-top:1px solid var(--line)}
+.lifeLine time{font-variant-numeric:tabular-nums}
+.lifeBook details{overflow:auto;max-height:238px}
+.lifeBook summary{color:var(--gold);margin-bottom:8px}
+.lifeBook .rank,.dynasty .rank{font-size:12px;line-height:1.5}
+.face.lordSeal{display:inline-grid;place-items:center;position:relative;font:700 1em/1 var(--serif);color:#fff4cd;text-shadow:0 2px 5px #000;box-shadow:inset 0 0 0 2px #111820,inset 0 0 0 3px var(--gold)}
+.lordSeal:before{content:"";position:absolute;inset:16%;border:1px solid #ffedbf4a;transform:rotate(45deg)}
+.lordSeal:after{content:"";position:absolute;top:10%;width:9%;aspect-ratio:1;background:var(--gold);transform:rotate(45deg)}
+@media(max-width:520px){.lordBanner{padding:18px 13px;gap:13px}.lordBody{padding:14px}.lifeBook{padding:10px}.lordBanner h3{font-size:21px}}
+.lordColumns{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(305px,1fr);gap:var(--gap);align-items:start}
+.lordGrid{grid-template-columns:repeat(auto-fit,minmax(min(386px,100%),1fr))}
+.lordHistory{padding:18px 22px}
+.lordHistory header{color:var(--gold);padding-bottom:13px;border-bottom:1px solid var(--line)}
+.lordHistory ol{list-style:none;padding:0 5px 0 0;margin:19px 0 0;max-height:min(66vh,780px);overflow:auto}
+.lordHistory li{position:relative;padding:0 0 20px 22px;margin-left:6px;border-left:1px solid var(--line)}
+.lordHistory li:last-child{padding-bottom:0;border-color:transparent}
+.lordHistory li:before{content:"";width:7px;height:7px;border:1px solid var(--gold);background:var(--panel);position:absolute;left:-5px;top:6px;transform:rotate(45deg)}
+.lordHistory li:first-child:before{background:var(--gold)}
+.lordHistory li .line{margin-bottom:5px}
+.lordHistory li .bare,.lordHistory strong{font-size:15px;font-weight:600;color:var(--text);text-align:left;line-height:1.6}
+.lordHistory li .bare:hover{color:var(--gold);text-decoration:underline}
+.lordHistory time{font-size:12px;color:var(--gold)}
+.lordHistory p{font-size:13px;line-height:1.7;color:#bac7d5;margin:4px 0 0}
+@media(min-width:1640px){.lordColumns{grid-template-columns:minmax(0,1.85fr) minmax(362px,1fr)}}
+@media(max-width:865px){.lordColumns{grid-template-columns:1fr}.lordHistory ol{max-height:none}}
+.dynasty .rank.birth,.lifeBook .rank.birth{background:color-mix(in srgb,var(--hue) 26%,#141f29);border-color:#8b9da569;color:#c7e3ef}

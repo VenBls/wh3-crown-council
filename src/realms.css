@@ -1,0 +1,89 @@
+.app[data-race]{
+ --ink:color-mix(in srgb,var(--hue) 25%,#0b1018);
+ --panel:color-mix(in srgb,var(--hue) 14%,#131b26);
+ --paper:color-mix(in srgb,var(--hue) 17%,#1c2531);
+ --line:color-mix(in srgb,var(--hue) 28%,#3d4650);
+ --dim:color-mix(in srgb,var(--gold) 61%,#737e91);
+ --glow:color-mix(in srgb,var(--hue) 26%,transparent);
+ --accent:color-mix(in srgb,var(--gold) 78%,white);
+ background:radial-gradient(ellipse at top,var(--ink),#0a0f15 92%);
+}
+.app[data-style="战帮"],.app[data-style="兽群"],.app[data-style="要塞"]{--corners:3px;--stamp:28%}
+.app[data-style="林地"]{--corners:16px 4px;--stamp:50% 7%}
+.app[data-style="舰队"]{--corners:12px;--stamp:50%}
+.app[data-style="氏族"]{--corners:3px;--stamp:6px}
+.app[data-style="营地"]{--corners:10px 2px;--stamp:25%}
+.app[data-race] .top{background:linear-gradient(100deg,var(--ink),#0b111aed 48%,var(--ink));border-color:color-mix(in srgb,var(--gold) 35%,transparent)}
+.app[data-race] .brand>span{color:var(--gold);letter-spacing:.09em;font-size:var(--name-size)}
+.app[data-race] .brand small{color:var(--dim);letter-spacing:.19em}
+.app[data-race] nav button.current{color:var(--gold);background:linear-gradient(0deg,var(--glow),transparent 80%)}
+.app[data-race] nav button.current:before{background:linear-gradient(90deg,transparent,var(--gold) 20% 80%,transparent)}
+.app[data-race] .hero{background-position:center 55%;border-bottom-color:color-mix(in srgb,var(--gold) 51%,transparent)}
+.app[data-race] .realm>span,.app[data-race] .realm svg,.app[data-race] .turnBlock strong{color:var(--accent)}
+.app[data-race] .heroInside .realm,.app[data-race] .turnBlock{text-shadow:0 1px 4px #000,0 0 16px #000}
+.app[data-race] .heroInside .arms{filter:drop-shadow(0 3px 6px #000c) drop-shadow(0 0 18px var(--glow))}
+.app[data-race] button.gold,.app[data-race] button.advance{background:linear-gradient(var(--accent),color-mix(in srgb,var(--gold) 90%,black));border-color:var(--gold);color:#171615;text-shadow:none}
+.app[data-race] .panel{border-radius:var(--corners,8px);border-color:var(--line);background:linear-gradient(160deg,var(--panel),#111a25 100%)}
+.app[data-race] .pTitle{border-color:var(--line);background:linear-gradient(112deg,var(--glow),transparent 88%)}
+.app[data-race] .pTitle h3>svg,.app[data-race] .sepLabel b{color:var(--gold)}
+.app[data-race] .face{border-radius:var(--stamp,50%);border-color:color-mix(in srgb,var(--gold) 65%,#3a4048)}
+.app[data-race] .face img{object-fit:cover;border-radius:inherit}
+.app[data-race] .chosen,.app[data-race] .treeItem.chosen{color:var(--accent);background-color:var(--glow);border-color:color-mix(in srgb,var(--gold) 52%,transparent)}
+.app[data-race] .modal{background-color:var(--panel)}
+.app[data-race] .modalTitle{background:var(--ink)}
+.app[data-race] .formBtns{background:var(--panel);border-color:var(--line)}
+.saveCover{width:76px;height:49px;border-radius:4px;object-fit:cover;flex-shrink:0;border:1px solid #c2b18138}
+.portraitPrompt{color:var(--gold);margin:10px 0;font-size:13px}
+.portraitPrompt summary{cursor:pointer}
+.portraitPrompt p{padding:10px;border-left:2px solid var(--gold);user-select:all;background:#10171e}
+.atlas{margin:16px 0}
+.atlas .atlasLine{display:flex;align-items:center;gap:8px;margin:12px 0}
+.atlas .atlasLine h3{margin:0}
+.atlasLine button{padding:5px}
+.atlas .atlasHero{min-height:145px;border-radius:6px 6px 0 0;display:flex;align-items:center;padding:16px;gap:14px;background-size:cover;background-position:center;text-shadow:1px 2px 6px #000}
+.atlasHero small{color:#eee8da}
+.atlasHero h2{font:600 25px/1.5 var(--serif);color:var(--gold);letter-spacing:.1em}
+.atlasHero .arms{width:75px;height:80px;flex-shrink:0}
+.atlasStaff{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));background:#090f15;border:1px solid #fff1;padding:12px 4px 8px;text-align:center;border-radius:0 0 5px 5px}
+.atlasStaff img{border:1px solid var(--gold);border-radius:50%;width:min(50px,90%);aspect-ratio:1;object-fit:cover}
+.atlasStaff span{display:block;color:#ddd9ce;font-size:12px;line-height:1.35;padding:0 2px}
+.atlas blockquote{margin:0 0 14px;background:color-mix(in srgb,var(--hue) 20%,#080d16);border-left:2px solid var(--gold);color:#edeade;padding:8px 12px;font:15px/1.6 var(--serif)}
+.atlasList{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:auto;max-height:228px;padding:2px 5px 2px 2px;margin-bottom:16px;overscroll-behavior:contain}
+.atlasList button{height:70px;background-size:cover;background-position:center;align-items:flex-end;justify-content:flex-start;position:relative;color:#f1efdd;font-weight:600;text-shadow:0 2px 3px #070711;white-space:normal;font-size:14px;padding:6px 10px}
+.atlasList button[aria-pressed="true"],.atlasList button:hover{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+.atlasList button>svg{position:absolute;right:5px;top:5px;border-radius:50%;padding:3px;width:20px;height:20px;background:var(--gold);stroke-width:3;color:#171717}
+@media(max-width:1230px){.app[data-race] .brand>span{font-size:min(18px,var(--name-size))}.app[data-race] .brand small{letter-spacing:.1em}}
+@media(max-width:670px){
+ .atlasHero .arms{width:58px;height:65px}.atlasHero h2{font-size:20px}
+ .atlas .atlasHero{min-height:108px;padding:10px;gap:10px}
+ .atlasStaff{grid-template-columns:repeat(5,1fr);gap:6px 0}
+ .atlasStaff img{width:min(40px,90%)}
+ .atlasList{grid-template-columns:repeat(3,minmax(0,1fr));max-height:186px}
+ .atlasList button{height:55px;font-size:13px;padding:5px}
+ .saveCover{display:none}
+}
+.gameReceipt{display:flex;gap:9px;margin:10px auto;align-items:flex-start;max-width:93%;width:fit-content;padding:7px 14px;border-radius:6px;color:var(--muted);font-size:13px;line-height:1.6;background:#090f194a;overflow-wrap:anywhere}
+.gameReceipt svg{width:15px;flex:none;margin-top:3px;color:var(--gold)}
+.gameReceipt strong{color:var(--dim)}
+
+.staffSheet{border:1px solid var(--line);border-radius:6px;padding:0 10px;margin:12px 0;background:color-mix(in srgb,var(--ink) 72%,transparent)}
+.staffSheet summary{cursor:pointer;color:var(--gold);font-size:13px;padding:10px 0}
+.staffSheet>.scroll{max-height:min(42dvh,420px);padding-right:4px}
+.slateRow{display:flex;align-items:flex-start;gap:8px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.slateRow>svg{width:32px;flex-shrink:0;margin-top:4px;color:var(--dim)}
+.slateRow strong{display:block;font-size:13px;font-weight:600}
+.slateRow small{display:block;line-height:1.65;margin-top:4px}
+.staffMenu.mentionMenu{width:410px;background:var(--panel);border-color:var(--line)}
+.staffMenu.mentionMenu .scroll>button{font-size:13px;line-height:1.7;white-space:normal;text-align:left;padding:10px}
+.staffMenu.mentionMenu .scroll>button:hover{background:var(--glow);color:var(--gold)}
+.staffMenu.mentionMenu .scroll>button+button{border-top-color:var(--line)}
+
+
+.envoyTerms{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.envoyTerms>div{border:1px solid var(--line);border-radius:5px;padding:10px;background:#080f196b}
+.envoyTerms b{display:block;color:var(--accent);font-size:14px;margin-top:4px;line-height:1.6;font-weight:500}
+
+.atlasLink{color:var(--gold);text-decoration:none;font-size:13px;margin-left:auto;padding:6px 4px;white-space:nowrap}
+.atlasLink:hover{text-decoration:underline}
+.atlasLine{flex-wrap:wrap}
+@media(max-width:520px){.atlasLine .atlasLink{display:none}.tabs .atlasLink{margin-left:0}}
