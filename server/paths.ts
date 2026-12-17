@@ -1,4 +1,5 @@
 import path from 'node:path'
+import {loreKey} from './lore-sources.ts'
 import {discoverGame} from './installation.ts'
 import {readCaptives,captiveName,type CaptiveOption,type CaptiveContext} from './captives.ts'
 import {existsSync,readFileSync} from 'node:fs'
@@ -11,7 +12,7 @@ let cache:Map<string,string>|undefined
 // Culture variants concatenate a culture key directly to the building key.
 // Use the short name only if all known variants have the same translation.
 const buildingLabels=new Map<string,string>()
-function labels(){
+export function labels(){
  if(cache)return cache
  cache=new Map()
  const file=path.join(gameDir,'data','local_cn.pack')
@@ -28,7 +29,7 @@ function labels(){
     const data=b[i+4]?zstdDecompressSync(raw.subarray(4),{maxOutputLength:110000000}):raw
     let pos=14
     function read(){const len=data.readUInt16LE(pos)*2;pos+=2+len;return data.toString('utf16le',pos-len,pos)}
-    for(let a=0;a<data.readUInt32LE(10);a++){const k=read(),v=read();pos++;if(/^(ancillaries_onscreen_name_|agent_subtypes_onscreen_name_override_|character_skills_localised_name_|frontend_faction_leaders_frontend_description_|regions_onscreen|factions_screen|land_units_onscreen|provinces_onscreen|main_units_onscreen|buildings_onscreen|technologies_onscreen|building_culture_variants_name|provincial_initiative_records_localised_name|names_name_|pooled_resources_display_name|technology_nodes_onscreen|battle_set_pieces_localised_name|campaign_post_battle_captive_options_onscreen_name_)/.test(k))cache.set(k,v)}
+    for(let a=0;a<data.readUInt32LE(10);a++){const k=read(),v=read();pos++;if(/^(ancillaries_onscreen_name_|agent_subtypes_onscreen_name_override_|character_skills_localised_name_|regions_onscreen|factions_screen|land_units_onscreen|provinces_onscreen|main_units_onscreen|buildings_onscreen|technologies_onscreen|building_culture_variants_name|provincial_initiative_records_localised_name|names_name_|pooled_resources_display_name|technology_nodes_onscreen|battle_set_pieces_localised_name|campaign_post_battle_captive_options_onscreen_name_)/.test(k)||loreKey(k))cache.set(k,v)}
    }
    i=end+1;offset+=size
   }

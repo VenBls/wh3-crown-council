@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 const fengari=createRequire(import.meta.url)('fengari')
 const {lua,lauxlib,lualib,to_luastring}=fengari
-function exercise(channel:string,mock:string,verify:string){
+function exercise(channel:string,mock:string,verify:string,layout?:(source:string)=>string){
  const vm=lauxlib.luaL_newstate();lualib.luaL_openlibs(vm)
  const code=[
  'local channel="'+channel+'"',`
@@ -23,7 +23,7 @@ function exercise(channel:string,mock:string,verify:string){
  local function val(x)return function() return x end end
  local noop=function() end
  local cb,first
- `,mock,fs.readFileSync('mod/common.lua','utf8'),fs.readFileSync('mod/portal.lua','utf8'),channel==='campaign'?['civic','forces','muster','legends','planning','dilemma','envoy','theatre'].map(k=>fs.readFileSync('mod/'+k+'.lua','utf8')).join('\n'):'',fs.readFileSync('mod/'+channel+'.lua','utf8'),`
+ `,mock,fs.readFileSync('mod/common.lua','utf8'),fs.readFileSync('mod/native.lua','utf8').replace('    --[[local_paste]]',fs.readFileSync('tools/local-paste.lua','utf8')),fs.readFileSync('mod/portal.lua','utf8'),channel==='campaign'?['civic','forces','muster','legends','planning','dilemma','envoy','theatre'].map(k=>fs.readFileSync('mod/'+k+'.lua','utf8')).join('\n'):'',fs.readFileSync('mod/'+channel+'.lua','utf8'),`
  local function send(id,op,target,arg,different)
    data["crown_command.tsv"]=row("CC1",different or session,"-","king",channel=="campaign" and 1 or 0,seq,now(),id,op,target,arg,"END")
    cb()
@@ -33,7 +33,7 @@ function exercise(channel:string,mock:string,verify:string){
    want(a:find(session.."\\t"..id.."\\t"..state,1,true),"receipt "..id.." not "..state.." got "..a)
  end
  `,verify].join('\n').replace('{} --[[beast_prices]]','{wh_dlc03_bst_free=325}')
- if(lauxlib.luaL_dostring(vm,to_luastring(code))!==lua.LUA_OK)throw Error(lua.lua_tojsstring(vm,-1))
+ if(lauxlib.luaL_dostring(vm,to_luastring(layout?layout(code):code))!==lua.LUA_OK)throw Error(lua.lua_tojsstring(vm,-1))
 }
 test('Lua 战役端使用游戏回读、拒绝错场与失地、建设不跳过花费和工期',()=>{
  exercise('campaign',`
@@ -178,6 +178,30 @@ test('Lua 单机遭遇战只委任指定部队，支持手动和超时归还',()
  send("e","delegate","1,2",1);cb();ack("e","verified")
  for i=1,95 do cb() end
  want(not units[1].ai and not units[2].ai,"timeout")
+ send("f","delegate","1",0);ack("f","refused")
+ send("aa","delegate","1,2",0);cb();ack("aa","verified")
+ for i=1,10 do cb() end
+ send("bb","delegate","1,2",0);ack("bb","refused")
+ -- The game reports AI control for another tick after the planner
+ -- releases a wing. A recall may reach Lua on that exact tick.
+ local removed={}
+ ap.remove_units=function(_,u) removed[u]=(removed[u] or 0)+1 end
+ send("ca","delegate","1",1);cb();ack("ca","verified")
+ send("cb","delegate","2",1);cb();ack("cb","verified")
+ local edge=leases["1"].until_seq
+ while seq<edge do cb() end
+ send("cc","delegate","1,2",0)
+ want(removed[units[1]]==1 and removed[units[2]]==1,"expiry must not prevent release of second wing")
+ want(pending and pending.id=="cc","wait for real ownership change")
+ units[1].ai=false;cb()
+ want(pending and pending.id=="cc","do not confirm a partial return")
+ units[2].ai=false;cb();ack("cc","verified")
+ want(removed[units[1]]==1 and removed[units[2]]==1,"planner released twice")
+ send("da","delegate","1",1);cb();ack("da","verified")
+ while seq<leases["1"].until_seq do cb() end
+ send("db","delegate","1",0)
+ for i=1,5 do cb() end
+ ack("db","unverified");want(units[1].ai,"foreign control remains untouched")
  `)
 })
 
@@ -830,4 +854,316 @@ test('Lua 只采本方领主，合邦归属按事件双方辨别，技能和物�
  want(t:find("union\\twh2_dlc15_hef_eltharion\\t711\\tfriends\\tmine",1,true),t)
  want(t:find("skill\\twh2_main_hef_tyrion\\t149\\tmarcher\\t52",1,true) and t:find("ancillary\\twh2_main_hef_tyrion\\t149\\tsunfang\\t52",1,true),t)
  `)
+})
+
+test('原生会谈中文粘贴、焦点、流式分段、翻页、人物和切场收起',()=>{
+ exercise('frontend',String.raw`
+  local fields,listen={},{}
+  local function part(k)
+    if fields[k] then return fields[k] end
+    local o={text="",shown=true,SetCanResizeWidth=noop,SetCanResizeHeight=noop,Resize=noop,MoveTo=noop,
+      Position=function()return 12,8 end,SetInteractive=noop,SetTooltipText=noop,PropagatePriority=noop}
+    function o:SetStateText(t) self.text=t end
+    function o:GetStateText()return self.text end
+    function o:StealInputFocus(b)self.focus=b end
+    function o:SetVisible(b)self.shown=b end
+    function o:Visible()return self.shown end
+    fields[k]=o;return o
+  end
+  core={is_ui_created=val(false),add_ui_created_callback=noop,get_screen_resolution=function() return 1920,1080 end}
+  local marks=0
+  function core:get_or_create_component(k)
+    local p=part(k)
+    if k:match("^ccn_cell_") then
+      function p:NumCurrentStateImages()return 5 end
+      function p:SetCurrentStateImageOpacity(i,n)
+        want(n<=255 and n>=0 and i>=1 and i<=4,"opacity")
+        marks=marks+1
+      end
+    end
+    return p
+  end
+  function core:add_listener(k,_,cond,fn)listen[k]=function(id) local x={string=id};if cond(x)then fn(x)end end end
+  function find_uicomponent(u,k)if k~="button_txt" then return core:get_or_create_component(k)end end
+ `,String.raw`
+  seq=5
+  local root={}
+  native_chat.open(root,function()error("browser")end)
+  local function response(id,state,msg)
+    data["crown_chat_reply.tsv"]=row("CCN1",session,id,state,string.rep("a",24),"秘书","离线",msg,"END").."\n"
+    native_chat.update(true)
+  end
+  want(data["crown_chat.tsv"] and data["crown_chat.tsv"]:match("hello"),"no greeting")
+  response(1,"ready","已连接")
+  local click=listen.crown_chat_click
+  click("ccn_input")
+  local box=fields.ccn_input
+  want(box.focus,"no focus")
+  box.text="请问"
+  click("ccn_paste")
+  local token=string.rep("a",24)
+  local pipe="\\\\.\\pipe\\CrownCouncil.Paste."..session.."-1."..token
+  want(data["crown_paste.tsv"]==row("CCP1",session.."-1",token,"END").."\n","paste auth")
+  data[pipe]=row("CCP1",session.."-1","ok","国库收入？","END").."\n"
+  native_chat.update(true)
+  want(box.text=="请问国库收入？" and data["crown_paste.tsv"]=="" and data["crown_chat.tsv"]=="","paste draft only")
+  click("ccn_erase");click("ccn_one");click("ccn_order")
+  want(box.text=="请问国库收入？" and data["crown_chat.tsv"]=="","hidden control acted")
+  click("ccn_tools");click("ccn_erase")
+  want(box.text=="请问国库收入","UTF-8 delete")
+  click("ccn_paste");box.text="新草稿"
+  data["\\\\.\\pipe\\CrownCouncil.Paste."..session.."-2."..token]=row("CCP1",session.."-2","ok","不应插入","END").."\n"
+  native_chat.update(true)
+  want(box.text=="新草稿","paste race")
+  box.text=string.rep("战锤",30).." ABC"
+  click("ccn_send")
+  want(box.text=="" and not box.focus and data["crown_chat.tsv"]:match("ABC"),"message not sent")
+  response(2,"stream","当前")
+  want(fields.ccn_line1.text=="当前" and fields.ccn_send.text=="停止","stream")
+  response(2,"done",string.rep("国",160))
+  want(fields.ccn_line1.text==string.rep("国",23) and fields.ccn_send.text=="发送","UTF-8 or focus")
+  want(fields.ccn_read.shown and not fields.ccn_erase.shown,"compact actions")
+  click("ccn_read")
+  want(not fields.ccn_input.shown and not fields.ccn_send.shown,"reading mode")
+  click("ccn_next")
+  want(fields.ccn_page.text:match("2/2"),"page")
+  click("ccn_prev")
+  want(fields.ccn_page.text:match("1/2"),"prev")
+  click("ccn_back")
+  box.text="我在写的草稿"
+  click("ccn_tools");click("ccn_topic");click("ccn_quick1")
+  native_chat.update(true)
+  want(box.text=="我在写的草稿" and fields.ccn_progress.text:match("草稿已保留"),"lost draft")
+  click("ccn_tools");click("ccn_clear");click("ccn_topic");click("ccn_quick1")
+  want(box.text:match("高等精灵") and data["crown_chat.tsv"]=="","topic without send")
+  click("ccn_mode");click("ccn_two")
+  want(data["crown_chat.tsv"]:match("hello\tcodex") and box.text:match("高等精灵"),"mode change")
+  click("ccn_hide")
+  want(not fields.crown_dialog.shown and data["crown_chat.tsv"]=="","hidden hello")
+  native_chat.open(root,function()error("browser")end)
+  response(4,"ready","又见面了")
+  click("ccn_send")
+  response(5,"stream","请等候")
+  click("ccn_send")
+  want(data["crown_chat.tsv"]:match("cancel"),"cancel")
+  response(6,"stopped","已停止本次回复。")
+  want(fields.ccn_line1.text=="已停止本次回复。" and fields.ccn_send.text=="发送","stopped")
+  click("ccn_face")
+  want(data["crown_chat.tsv"]:match("nav\toffline") or data["crown_chat.tsv"]:match("nav\tcodex"),"navigate")
+  local meta="card|new|奥托|财政大臣|emp/1|-|与其私聊|看记录|退出例会|财政|国库|2/7|全自动"
+  data["crown_chat_reply.tsv"]=row("CCN1",session,7,"view",token,"财政大臣","离线","年表",meta,"END").."\n"
+  native_chat.update(true)
+  want(fields.ccn_person.text=="奥托" and fields.ccn_line1.text=="年表" and fields.ccn_next.text=="下位","role card")
+  local id=string.rep("c",64)
+  click("ccn_next")
+  local custom=meta:gsub("emp/1|%-","emp/2|"..id)
+  data["crown_face.tsv"]=row("CCF1",id,string.rep("128",16384),"END").."\n"
+  data["crown_chat_reply.tsv"]=row("CCN1",session,8,"view",token,"财政大臣","离线","经历",custom,"END").."\n"
+  native_chat.update(true)
+  want(marks==16384 and fields.ccn_strip_128.shown,"native runtime thumbnail")
+  native_chat.update(true)
+  want(marks==16384,"must not rebuild a static picture per frame")
+  click("ccn_prev")
+  data["crown_chat_reply.tsv"]=row("CCN1",session,9,"view",token,"财政大臣","离线","经历",meta,"END").."\n"
+  native_chat.update(true)
+  want(not fields.ccn_strip_1.shown and not fields.ccn_strip_128.shown,"stale thumbnail")
+  local function view(n,screen)
+    local current=meta:gsub("^card|",screen.."|")
+    data["crown_chat_reply.tsv"]=row("CCN1",session,n,"view",token,"财政大臣","Codex","说明",current,"END").."\n"
+    native_chat.update(true)
+  end
+  box.text="待发送的提问"
+  click("ccn_menu");click("ccn_setup");view(10,"setup")
+  want(fields.ccn_model.shown and not fields.ccn_input.shown,"profile button")
+  click("ccn_model");view(11,"profile")
+  want(box.text=="" and fields.ccn_send.text=="应用" and fields.ccn_order.text=="重置","profile layout")
+  box.text="sk-test"
+  click("ccn_send")
+  want(data["crown_chat.tsv"]=="","secret must stay local")
+  box.text="custom/agent"
+  click("ccn_send")
+  want(data["crown_chat.tsv"]:match("\tmodel\t") and data["crown_chat.tsv"]:match("custom/agent"),"model action")
+  view(12,"profile")
+  want(box.text=="","model ID still present")
+  click("ccn_order")
+  want(data["crown_chat.tsv"]:match("\treset\t"),"reset not command")
+  view(13,"profile")
+  click("ccn_back");view(14,"setup")
+  want(box.text=="待发送的提问" and not fields.ccn_order.shown,"draft not restored")
+  click("ccn_chat");view(15,"chat")
+  click("ccn_send")
+  response(16,"issued","等待实机回执")
+  want(fields.ccn_send.text=="回执中","issued state")
+  click("ccn_send")
+  want(data["crown_chat.tsv"]=="","no retry while reading receipt")
+  response(16,"done",string.rep("金",22).."27653，收到。")
+  want(fields.ccn_line2.text=="27653，收到。" and fields.ccn_send.text=="发送","split number or stale receipt")
+  click("ccn_input")
+  native_chat.update(false)
+  want(not box.focus and not fields.crown_dialog.shown and not data["crown_command.tsv"] and not data["crown_open.tsv"],"close on switch")
+ `)
+})
+
+test('战术厅打包布局从全窗到随行，军议头像点名、翻阅和撤回均不串键',async()=>{
+ const {chatLayout,mountDesk}=await import(new URL('../tools/chat-ui.mjs',import.meta.url).href)
+ const xml:string=chatLayout()
+ const widgets=Array.from(xml.matchAll(/<(ccn_\w+) [^>]* id="\1"[^>]*>.*?<newstate [^>]*width="(\d+)" height="(\d+)"([^>]*)>/g),m=>[m[1],+m[2],+m[3],m[4].includes('interactive="true"')])
+ assert(widgets.length>90)
+ const defs=widgets.map(([id,w,h,hit])=>id+'={w='+w+',h='+h+',hit='+hit+'}').join(',')
+ exercise('battle',`
+ local dataFor={${defs}}
+ local parts,events={},{}
+ local obj={SetCanResizeWidth=noop,SetCanResizeHeight=noop,PropagatePriority=noop,SetTooltipText=noop}
+ function obj:MoveTo(x,y) self.x=x;self.y=y end
+ function obj:SetStateText(text) self.text=text end
+ function obj:GetStateText()return self.text end
+ function obj:Position()return self.x,self.y end
+ function obj:SetInteractive(v)self.hit=v end
+ function obj:StealInputFocus(v)self.focus=v end
+ function obj:SetVisible(v)self.show=v end
+ function obj:Visible()return self.show end
+ function obj:SetImagePath(asset)self.path=asset end
+ local function part(id)
+    if not parts[id] then
+        if id=="button_txt" then return end
+        local p=dataFor[id] or (id=="crown_dialog" and {})
+        want(p,"unknown widget "..id)
+        parts[id]=setmetatable(p,{__index=obj})
+    end
+    return parts[id]
+ end
+ function find_uicomponent(parent,id)return part(id)end
+ core={get_screen_resolution=function()return 1920,1080 end,get_or_create_component=function(_,id)return part(id)end}
+ function core:add_listener(name,event,cond,fn)events[event]=function(id)local e={string=id};if cond(e) then fn(e) end end end
+ bm={is_multiplayer=val(false),is_benchmarking_mode=val(false),repeat_real_callback=noop}
+ local function check()
+    local frame=parts.crown_dialog
+    want(frame.show,"panel disappeared")
+    local w,h=parts.ccn_watch and parts.ccn_watch.show and 406 or 650,parts.ccn_watch and parts.ccn_watch.show and 136 or 410
+    for id,p in pairs(parts) do
+        if p.show and p.hit and id~="ccn_watch" and id~="ccn_deck" then
+            want(p.x>=frame.x and p.x+p.w<=frame.x+w and p.y>=frame.y and p.y+p.h<=frame.y+h,"outside "..id)
+            for other,q in pairs(parts) do
+                if q.show and q.hit and other>id and other~="ccn_watch" and other~="ccn_deck" then
+                    want(p.x+p.w<=q.x or q.x+q.w<=p.x or p.y+p.h<=q.y or q.y+q.h<=p.y,"overlap "..id.." "..other)
+                end
+            end
+        end
+    end
+ end
+ `,String.raw`
+ seq=1
+ native_chat.stats(10,2,4)
+ native_chat.open({},noop)
+ local function click(k)
+     want(parts["ccn_"..k] and parts["ccn_"..k].show,"not visible "..k)
+     events.ComponentLClickUp("ccn_"..k)
+     check()
+ end
+ local seats="a01234567890,hef/1,一号,弓手,1;b01234567890,hef/2,二号,骑兵,0"
+ local function dispatch(serial,panel,state,text)
+    local key=panel=="hall" and "bbb" or "aaa"
+    local meta=panel.."|"..key.."|侍从|副官|hef/6|-|全员发言|下位发言|立即收回|军议|会场|2/5|全自动|凤凰王庭|0|2 人列席|".."-|"..seats.."|0"
+    data["crown_chat_reply.tsv"]=row("CCN1",session,serial,state,string.rep("a",24),"副官","Codex",text,meta,"END").."\n"
+    native_chat.update(true);check()
+ end
+ dispatch(1,"chat","ready","已连接")
+ want(parts.ccn_stat1.text:match("10") and parts.ccn_stat3.text:match("4"),"stats")
+ want(parts.ccn_quick3.path:match("swords_idle"),"topic icon")
+ events.ComponentMouseOn("ccn_quick4")
+ want(parts.ccn_quick4.path:match("arrow_on"),"topic hover")
+ click("quick4")
+ want(data["crown_chat.tsv"]=="" and parts.ccn_input.text=="让骑兵在外围机动","quick command dispatched")
+ click("slim")
+ want(not parts.ccn_input.show and not parts.ccn_face.show and parts.ccn_watchStats.text:match("受托  4"),"not compact")
+ native_chat.stats(nil,3,2)
+ native_chat.update(true)
+ want(parts.ccn_watchStats.text:match("—") and parts.ccn_watchStats.text:match("受托  2"),"unknown sight or stale ownership")
+ seq=9
+ native_chat.stats(10,0,2)
+ seq=10
+ native_chat.stats(12,0,2)
+ native_chat.update(true)
+ want(parts.ccn_watchLine.text=="视野内敌军增加 2 队" and data["crown_chat.tsv"]=="","wrong passive sight update")
+ seq=19
+ native_chat.stats(12,0,2)
+ seq=20
+ native_chat.stats(12,4,2)
+ native_chat.update(true)
+ want(parts.ccn_watchLine.text=="我军开始接战","missed contact")
+ click("restore")
+ want(parts.ccn_input.text=="让骑兵在外围机动","lost draft")
+ click("hall");dispatch(2,"hall","view","主帅，请点名。")
+ want(parts.ccn_input.text=="" and parts.ccn_older.show,"leaked draft")
+ click("member2")
+ want(parts.ccn_halo.show and data["crown_chat.tsv"]=="" and not parts.ccn_one.show,"selection spent credit")
+ want(parts.ccn_person.text=="二号" and parts.ccn_face.path:match("hef/2.png") and parts.ccn_aside.show,"awaiting another speaker")
+ click("three")
+ want(parts.ccn_person.text=="侍从" and not parts.ccn_aside.show and data["crown_chat.tsv"]=="","cancel ended meeting")
+ click("member2")
+ parts.ccn_input.text="骑兵目前在哪里？"
+ click("send")
+ want(data["crown_chat.tsv"]:match("\tto\t") and data["crown_chat.tsv"]:match("b01234567890%.骑兵目前在哪里？"),"pointing")
+ dispatch(3,"hall","busy","正在办理……")
+ want(parts.ccn_person.text=="二号" and parts.ccn_progress.text=="二号 正在思考","wrong speaker during wait")
+ want(parts.ccn_ask1.show and parts.ccn_ask1.text:match("骑兵目前在哪里") and not parts.ccn_line1.show,"missing chair turn")
+ dispatch(3,"hall","stream","我在右翼。")
+ dispatch(3,"hall","view","我在右翼。")
+ want(not parts.ccn_halo.show and parts.ccn_one.show,"selection persisted")
+ click("read");click("back");click("chat")
+ dispatch(4,"chat","view","等候军令")
+ want(parts.ccn_input.text=="让骑兵在外围机动","wrong draft after council")
+ click("tools");click("clear");click("tools");click("quick1");click("send")
+ dispatch(5,"chat","stream","正在侦察")
+ click("slim")
+ click("recall")
+ want(data["crown_chat.tsv"]:match("\trecall\t"),"no priority recall")
+ dispatch(6,"chat","view","已收回四队。")
+ want(parts.ccn_watchLine.text:match("已收回四队"),"wrong receipt")
+ click("restore")
+ click("menu");click("setup")
+ dispatch(7,"setup","view","战场指令的审批规则")
+ click("rules");click("back")
+ click("model")
+ dispatch(8,"profile","view","设置模型")
+ click("tools");click("tools")
+ click("back");dispatch(9,"setup","view","设置")
+ click("roster");dispatch(10,"roster","view","选人")
+ click("seat1");dispatch(11,"chat","view","选中")
+ click("face");dispatch(12,"card","view","履历")
+ click("menu");click("orders");dispatch(13,"orders","view","已收回四队。")
+ click("hall");dispatch(14,"hall","view","正在讨论")
+ parts.ccn_input.text="军议草稿"
+ click("member2");click("aside")
+ want(data["crown_chat.tsv"]:match("seat.b01234567890") and not data["crown_chat.tsv"]:match("草稿"),"private route sent a draft")
+ dispatch(15,"chat","view","私聊")
+ want(parts.ccn_input.text=="","carried meeting draft into private chat")
+ click("tools");click("topic");click("quick1");click("send");dispatch(16,"chat","done","殿下，预留款为零，可用预算27653金。臣建议先拨2500金升级。")
+ click("slim")
+ want(parts.ccn_watchLine.text=="预留款为零，可用预算27653金。","truncated money in watch: "..parts.ccn_watchLine.text)
+ click("restore");click("hall");dispatch(17,"hall","view","例会")
+ want(parts.ccn_input.text=="军议草稿","did not restore meeting draft")
+ click("chat");dispatch(18,"chat","view","回到秘书处")
+ parts.ccn_input.text="寻访智囊";click("send")
+ local function advisor(serial,state,person,duty,cast,body,aside,key)
+    local subject=serial==21 and "B1:种族介绍 · 星港人,星港的往事。;人物志,昔日的领主。" or "熟悉古代史"
+    local meta=table.concat({"chat",key,person,duty,"hef/1","-","人物卡","看记录","参加例会","议事须知",subject,"-","全自动","凤凰王庭","0",duty,aside,cast,"0"},"|")
+    data["crown_chat_reply.tsv"]=row("CCN1",session,serial,state,string.rep("a",24),duty,"Codex",body,meta,"END").."\n"
+    native_chat.update(true);check()
+ end
+ advisor(19,"done","秘书","秘书","c01234567890,hef/12,伯林,白塔博学士,0","已引荐。","引荐成功。","aaa")
+ want(parts.ccn_tiny.show and parts.ccn_tiny.path:match("hef/12.png") and parts.ccn_follow1.text=="单独请教" and parts.ccn_follow2.text=="看人物卡","missing guest")
+ click("slim");want(parts.ccn_watchLine.text=="引荐成功。","did not use reply summary");click("restore")
+ click("follow1");want(data["crown_chat.tsv"]:match("meet%.c01234567890"),"wrong expert")
+ advisor(20,"view","伯林","博学","-","请讲。","-","c01234567890")
+ want(not parts.ccn_tiny.show and parts.ccn_input.text=="","carried introduction into guest thread")
+ parts.ccn_input.text="家乡的历史";click("send")
+ advisor(21,"done","伯林","博学","-","从第一任国王说起。","从第一任国王说起。","c01234567890")
+ want(parts.ccn_follow2.text=="查典籍","missing local reference action")
+ parts.ccn_input.text="待发草稿";click("follow2")
+ want(data["crown_chat.tsv"]=="" and parts.ccn_line1.text=="星港的往事。" and not parts.ccn_send.show,"reading used network")
+ click("next");want(parts.ccn_line1.text=="昔日的领主。","wrong article")
+ click("back")
+ want(data["crown_chat.tsv"]=="" and parts.ccn_input.text=="待发草稿" and parts.ccn_line1.text=="从第一任国王说起。","reference lost draft or answer")
+ `,mountDesk)
 })

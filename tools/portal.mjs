@@ -9,13 +9,18 @@ if(process.platform==='win32'){
  const output=path.join(root,'artifacts'),icon=path.join(output,'CrownCouncil.ico')
  const memo=path.join(root,'.local','binaries')
  for(const location of [output,memo])fs.mkdirSync(location,{recursive:true})
- for(const name of ['CrownCouncil','CouncilSetup']){
+ for(const name of ['CrownCouncil','CouncilSetup','CrownTerminal']){
     const target=path.join(output,name+'.exe'),input=path.join(root,'tools',name+'.cs')
     const record=path.join(memo,name+'.sha256')
     const hash=(...files)=>files.reduce((h,f)=>h.update(fs.readFileSync(f)),createHash('sha256')).digest('hex')
-    const sig=hash(input,icon,csc)
+    const desktop=name==='CrownTerminal',layout=path.join(root,'tools','Terminal.xaml')
+    const flags=desktop?['/reference:System.Xaml.dll','/reference:System.Web.Extensions.dll',
+       ...['WindowsBase','PresentationCore','PresentationFramework'].map(n=>'/reference:'+path.join(path.dirname(csc),'WPF',n+'.dll')),
+       '/resource:'+layout+',Terminal.xaml']:[]
+    const extra=desktop?['TerminalChat','TerminalPages'].map(n=>path.join(root,'tools',n+'.cs')):[]
+    const sig=hash(input,icon,csc,import.meta.filename,...(desktop?[layout,...extra]:[]))
     if(!fs.existsSync(target)||!fs.existsSync(record)||fs.readFileSync(record,'utf8')!==sig+' '+hash(target)){
-       execFileSync(csc,['/nologo','/codepage:65001','/target:winexe','/optimize+','/win32icon:'+icon,'/out:'+target,input],{cwd:root,windowsHide:true,stdio:'inherit'})
+       execFileSync(csc,['/nologo','/codepage:65001','/target:winexe','/optimize+','/reference:System.Security.dll',...flags,'/win32icon:'+icon,'/out:'+target,input,...extra],{cwd:root,windowsHide:true,stdio:'inherit'})
        fs.writeFileSync(record,sig+' '+hash(target))
     }
     console.log('Windows 本机伴侣',target)

@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 [assembly: AssemblyTitle("王冠议会 · 管理本地模组")]
 [assembly: AssemblyProduct("Crown Council")]
-[assembly: AssemblyVersion("0.9.7.1")]
+[assembly: AssemblyVersion("0.10.0.1")]
 
 internal sealed class CouncilSetup:Form {
     readonly string root,node;
@@ -72,9 +72,9 @@ internal sealed class CouncilSetup:Form {
         });
         TextAt(feedback,this,"",31,314,635,69,10,faint,false);
         TextAt(new Label(),this,"本机伴侣",31,397,180,31,11,paper,true);
-        TextAt(new Label(),this,"服务仅在本机运行，关闭浏览器后可在此停止。",32,425,355,49,9,faint,false);
+        TextAt(new Label(),this,"进游戏点「政务终端」即可。网页供详细管理。",32,425,355,49,9,faint,false);
         ButtonAt(stop,this,"停止服务",390,409,114,46,false,async delegate{await CallService("stop");});
-        ButtonAt(open,this,"打开议会  →",515,409,153,46,true,delegate{Launch();});
+        ButtonAt(open,this,"打开网页  →",515,409,153,46,true,delegate{Launch();});
         Controls.Add(new Panel(){Bounds=new Rectangle(30,479,638,1),BackColor=line});
         TextAt(new Label(),this,"私人档案",31,494,180,31,11,paper,true);
         TextAt(new Label(),this,"含议会、人物与战报。游戏存档需另行保管。",32,522,355,44,9,faint,false);
@@ -168,8 +168,8 @@ internal sealed class CouncilSetup:Form {
             Say(warning,state!="missing"&&state!="invalid");
             return;
         }
-        var next=state=="enabled"?"已核对游戏包和伴侣。进游戏点「王冠议会」，或直接打开下方网页。\n需要停用时，在官方模组管理器取消勾选并重启游戏。":
-                 state=="companion"?"先在这里打开议会，再从管理器启动配套游戏包。工坊版尚未公开。\n如需恢复本地模组，请点「安装 / 更新」。":
+        var next=state=="enabled"?"已核对游戏包和伴侣。进游戏点「政务终端」，左上角「切换」可配置服务。\n需要停用时，在官方模组管理器取消勾选并重启游戏。":
+                 state=="companion"?"先在这里点「打开网页」启动伴侣，再从管理器启动配套游戏包。\n工坊版尚未公开。如需恢复本地模组，请点「安装 / 更新」。":
                  "在官方模组管理器中勾选 Crown_council_v1.Pack 并启动游戏。\n请保留当前伴侣文件夹。";
         if(result.Length>0)next=result+"\n"+next.Split('\n')[0];
         Say(next,false);

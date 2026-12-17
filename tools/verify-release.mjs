@@ -27,6 +27,10 @@ async function smoke(dir){
  write(game,'Warhammer3.exe','')
  write(game,'data/keep.pack','keep')
  write(saves,'save_games/user.save','untouched')
+ // Load the WPF XAML and bind its controls. EOF must close the dispatcher
+ // without activating any window, connecting a provider or reading real data.
+ assert.equal(clean(join(dir,'artifacts/CrownTerminal.exe'),['--pipe'],dir,{input:'',timeout:15000}),'')
+ console.log('独立单机包的 WPF 政务终端已完成无窗口启动及退出。')
  const marker=join(game,'data/'+packName)
  assert.equal(install('--path'),game)
  assert.equal(install('--status'),'missing')
@@ -61,6 +65,49 @@ async function smoke(dir){
    assert(!s.hasReview&&!s.hasKey&&!s.bridge.live&&!s.bridge.canBoot)
    assert.equal(s.bridge.mod,'disabled')
    assert(s.c.source==='demo')
+   // Simulate the game mailbox only inside this temporary offline fixture.
+   // Validate the server shipped in the ZIP, independently of the checkout.
+   const native=async(id,token='-',text='-',op='say')=>{
+     const line=(...values)=>values.join('\t')+'\n'
+     fs.writeFileSync(join(game,'crown_menu.tsv'),line('CCM3','771-1',12,1,'-','idle','END'))
+     fs.writeFileSync(join(game,'crown_chat.tsv'),line('CCN1','frontend','771-1',10,0,id,token==='-'?'hello':op,'offline',token,text,'END'))
+     const dest=join(game,'crown_chat_reply.tsv')
+     let last='无回信'
+     for(let count=0;count<40;count++){
+       await new Promise(resolve=>setTimeout(resolve,100))
+       if(!fs.existsSync(dest))continue
+       const row=fs.readFileSync(dest,'utf8').trimEnd().split('\t')
+       if(/^\d+$/.test(row[2])&&/^[a-z]+$/.test(row[3]))last='第 '+row[2]+' 条 '+row[3]
+       if(row[2]===String(id)&&!['busy','stream','issued'].includes(row[3]))return row
+     }
+     throw Error('单机包原生聊天第 '+id+' 条超时，最后状态为 '+last)
+   }
+   const welcome=await native(1)
+   assert.equal(welcome[3],'ready')
+   const chat=await native(2,welcome[4],'请介绍如何开始一场战役。')
+   assert.equal(chat[3],'done')
+   assert.equal(chat[6],'离线')
+   assert.match(chat[7],/主菜单/)
+   const card=await native(3,chat[4],'card','nav')
+   assert.equal(card[3],'view')
+   assert.match(card[8],/^card\|/)
+   const config=await native(4,card[4],'setup','nav')
+   assert.match(config[8],/内政 全自动\|战场 全自动/)
+   const next=await native(5,config[4],'two','nav')
+   assert.match(next[8],/内政 全自动\|战场 仅重大/)
+   const tuning=await native(6,next[4],'profile','nav')
+   assert.match(tuning[8],/^profile\|.*当前离线/)
+   const back=await native(7,tuning[4],'one','nav')
+   assert.match(back[8],/^setup\|.*战场 仅重大/)
+   const meeting=await native(8,back[4],'hall','nav')
+   assert.match(meeting[8],/^hall\|.*全员发言/)
+   const round=await native(9,meeting[4],'one','nav')
+   assert.equal(round[3],'view')
+   assert.match(round[8],/^hall\|/)
+   assert(round[7].length>10)
+   assert(!fs.existsSync(join(game,'crown_command.tsv')))
+   for(const f of ['crown_chat_reply.tsv','crown_chat.tsv','crown_menu.tsv'])fs.unlinkSync(join(game,f))
+   console.log('单机包原生中文会谈、人物、模型、审批、全员发言通过，未产生指令。')
    const exePath=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'
    browser=await chromium.launch({executablePath:exePath,headless:true})
    const page=await browser.newPage({viewport:{width:1440,height:900}})

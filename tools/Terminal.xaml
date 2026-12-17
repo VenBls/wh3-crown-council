@@ -1,0 +1,245 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+ Title="王冠议会 · 政务终端" Width="1090" Height="752" MinWidth="864" MinHeight="606"
+ WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize" Background="#F4F6F6"
+ TextOptions.TextFormattingMode="Display" SnapsToDevicePixels="True" UseLayoutRounding="True"
+ FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#233942" Language="zh-CN">
+ <shell:WindowChrome.WindowChrome>
+   <shell:WindowChrome ResizeBorderThickness="6" CaptionHeight="41" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+ </shell:WindowChrome.WindowChrome>
+ <Window.Resources>
+  <SolidColorBrush x:Key="Muted" Color="#72828A"/>
+  <SolidColorBrush x:Key="Jade" Color="#116A60"/>
+  <Style TargetType="ToolTip">
+   <Setter Property="Background" Value="#192E38"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="Padding" Value="10,6"/><Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style x:Key="Basic" TargetType="Button">
+    <Setter Property="Foreground" Value="#30484C"/><Setter Property="FontSize" Value="13"/>
+    <Setter Property="BorderThickness" Value="0"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="#D5DFDE"/><Setter Property="Padding" Value="12,7"/>
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <Setter.Value>
+       <ControlTemplate TargetType="Button">
+        <Grid>
+         <Border x:Name="Frame" CornerRadius="6" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}">
+           <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="False"/>
+         </Border>
+         <Border x:Name="Tint" Background="#257C79" CornerRadius="6" Opacity="0" IsHitTestVisible="False"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tint" Property="Opacity" Value="0.10"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tint" Property="Opacity" Value="0.14"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tint" Property="Opacity" Value="0.24"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style TargetType="Button" BasedOn="{StaticResource Basic}"/>
+  <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource Basic}">
+    <Setter Property="Background" Value="#116A60"/><Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="23,9"/>
+  </Style>
+  <Style x:Key="Chip" TargetType="Button" BasedOn="{StaticResource Basic}">
+    <Setter Property="Foreground" Value="#256C63"/><Setter Property="FontSize" Value="12"/>
+    <Setter Property="Padding" Value="11,5"/><Setter Property="Background" Value="#EAF4F1"/>
+  </Style>
+  <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource Basic}">
+   <Setter Property="Foreground" Value="#BBCDD0"/><Setter Property="FontSize" Value="12"/>
+   <Setter Property="Width" Value="58"/><Setter Property="Height" Value="65"/><Setter Property="Margin" Value="0,3"/>
+   <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style x:Key="TitleBtn" TargetType="Button" BasedOn="{StaticResource Basic}">
+   <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="Foreground" Value="#65787C"/>
+   <Setter Property="Width" Value="44"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="0"/>
+   <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style x:Key="Input" TargetType="Control">
+    <Setter Property="Foreground" Value="#1F353E"/><Setter Property="FontSize" Value="14"/>
+    <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CDD9D9"/>
+    <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="11,8"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Control">
+      <Border x:Name="Fill" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="6">
+        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Fill" Property="BorderBrush" Value="#20957F"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Fill" Property="Background" Value="#EEF2F2"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Edit" TargetType="TextBox" BasedOn="{StaticResource Input}"/>
+  <Style x:Key="Hint" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="12"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style TargetType="ScrollBar">
+    <Setter Property="Width" Value="11"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template"><Setter.Value>
+      <ControlTemplate TargetType="ScrollBar"><Grid Background="Transparent" Width="11">
+         <Track x:Name="PART_Track" IsDirectionReversed="True">
+          <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+          <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+          <Track.Thumb><Thumb MinHeight="26"><Thumb.Template><ControlTemplate TargetType="Thumb">
+           <Border x:Name="Handle" Margin="2,2" CornerRadius="4" Background="#B6C8C8"/>
+           <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Handle" Property="Background" Value="#669692"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+         </Track>
+      </Grid></ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ScrollViewer"><Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/><Setter Property="VerticalScrollBarVisibility" Value="Auto"/></Style>
+ </Window.Resources>
+ <Border BorderBrush="#607377" BorderThickness="1">
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="254"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border Name="Rail" Grid.RowSpan="2" Background="#172D37" Padding="0,18,0,14">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,0,0,27">
+     <Border Background="#243F49" BorderBrush="#897850" BorderThickness="1" CornerRadius="14" Width="48" Height="48">
+      <Viewbox Width="31" Height="28">
+       <Canvas Width="40" Height="34">
+        <Path Stroke="#E4C484" StrokeThickness="2" StrokeLineJoin="Round" Fill="#3F4F48" Data="M3,8 L11,16 20,4 29,16 37,8 33,26 7,26 Z M8,30 H32"/>
+        <Path Fill="#E8CD91" Data="M20,13 L23,17 20,21 17,17 Z M1,4 L3,1 5,4 3,7 Z M35,4 L37,1 39,4 37,7 Z"/>
+       </Canvas>
+      </Viewbox>
+     </Border>
+     <TextBlock Name="Provider" Text="会谈服务" Foreground="#DFECEA" HorizontalAlignment="Center" FontSize="11" Margin="0,9,0,4"/>
+     <Button Name="Switch" Content="切换" ToolTip="会谈服务、地址、模型与密钥" FontSize="12" Background="#304C53" Foreground="#EFDBA8" Padding="12,4"/>
+    </StackPanel>
+    <Button DockPanel.Dock="Bottom" Name="Settings" Style="{StaticResource Nav}">
+      <StackPanel><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="21" HorizontalAlignment="Center" Margin="0,0,0,6"/><TextBlock Text="设置"/></StackPanel>
+    </Button>
+    <StackPanel VerticalAlignment="Top">
+     <Button Name="Chats" Style="{StaticResource Nav}"><StackPanel><TextBlock Text="&#xE8F2;" FontFamily="Segoe MDL2 Assets" FontSize="21" HorizontalAlignment="Center" Margin="0,0,0,6"/><TextBlock Text="消息"/></StackPanel></Button>
+     <Button Name="People" Style="{StaticResource Nav}"><StackPanel><TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="22" HorizontalAlignment="Center" Margin="0,0,0,6"/><TextBlock Text="人物"/></StackPanel></Button>
+     <Grid><Button Name="Orders" Style="{StaticResource Nav}"><StackPanel><TextBlock Text="&#xE8FD;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center" Margin="0,0,0,6"/><TextBlock Text="批件"/></StackPanel></Button>
+       <Border Name="Pending" Visibility="Collapsed" Background="#D2814C" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,6,0" Padding="5,1" IsHitTestVisible="False"><TextBlock Name="PendingText" Foreground="White" FontSize="11"/></Border>
+     </Grid>
+     <Button Name="Rules" Style="{StaticResource Nav}"><StackPanel><TextBlock Text="&#xE9D5;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center" Margin="0,0,0,6"/><TextBlock Text="授权"/></StackPanel></Button>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border Name="Side" Grid.Column="1" Grid.RowSpan="2" Background="#FAFBFA" BorderBrush="#DCE4E3" BorderThickness="0,0,1,0">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="17,20,17,0">
+      <TextBlock Name="Assembly" Text="王冠议会" FontWeight="Bold" FontSize="20" Foreground="#1C343C" TextTrimming="CharacterEllipsis"/>
+      <TextBlock Name="SideNote" Text="政务终端" Style="{StaticResource Hint}" Margin="1,6,0,17" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+      <DockPanel LastChildFill="True">
+       <Button DockPanel.Dock="Right" Name="Add" ToolTip="发起群聊" Width="34" Height="34" FontFamily="Segoe MDL2 Assets" Content="&#xE710;" Background="#E8EFEE" FontSize="16" Padding="0" Margin="8,0,0,0"/>
+       <Grid>
+        <TextBox Name="Search" Style="{StaticResource Edit}" Background="#EDF1F1" Padding="31,6,6,6" FontSize="13" BorderThickness="0" MaxLength="60"/>
+        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Foreground="#819194" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="13"/>
+        <TextBlock Name="SearchHint" Text="搜索会话或职务" Foreground="#869494" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12"/>
+       </Grid>
+      </DockPanel>
+    </StackPanel>
+    <ScrollViewer Name="ContactsScroll" Margin="7,10,0,8" CanContentScroll="False" PanningMode="VerticalOnly">
+      <StackPanel Name="Contacts" Margin="0,0,6,0"/>
+    </ScrollViewer>
+   </DockPanel>
+  </Border>
+  <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="#E5EBEA" BorderThickness="0,0,0,1">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,2,3,0">
+     <Button Name="Compact" Content="随行小窗" ToolTip="置顶窄窗，方便观察战场" Padding="10,4" FontSize="12" Foreground="#477067"/>
+     <Button Name="Game" Content="返回游戏" Padding="10,4" FontSize="12" ToolTip="收起政务终端  Esc"/>
+     <Border Width="1" Height="14" Background="#D5DEDE" Margin="6,0"/>
+     <Button Name="Mini" Style="{StaticResource TitleBtn}" Content="&#xE921;" ToolTip="最小化"/>
+     <Button Name="Maxi" Style="{StaticResource TitleBtn}" Content="&#xE922;" ToolTip="最大化"/>
+     <Button Name="Exit" Style="{StaticResource TitleBtn}" Content="&#xE8BB;" ToolTip="关闭终端"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="23,0,0,0" VerticalAlignment="Center">
+      <Ellipse Name="Dot" Fill="#4B9381" Width="7" Height="7" VerticalAlignment="Center"/>
+      <TextBlock Name="Connection" Margin="8,0,0,0" Text="正在连接" Foreground="#5B7577" FontSize="12"/>
+      <TextBlock Name="Info" Margin="14,0,0,0" Foreground="#647C7B" FontSize="12"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Grid.Column="2" Grid.Row="1" Name="Main">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Border Grid.Row="0" Background="White" BorderThickness="0,0,0,1" BorderBrush="#DDE6E5" Padding="22,14">
+     <DockPanel>
+       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+         <Button Name="Stage" Style="{StaticResource Chip}" Content="复会" Visibility="Collapsed" Margin="0,0,8,0"/>
+         <Button Name="Recall" Background="#F8EBE1" Foreground="#9A4928" Padding="11,6" Content="收回指挥" Visibility="Collapsed" Margin="0,0,8,0"/>
+         <Button Name="Members" FontFamily="Segoe MDL2 Assets" FontSize="18" Padding="8" ToolTip="会话成员与人物卡" Content="&#xE716;"/>
+         <Button Name="More" FontFamily="Segoe MDL2 Assets" FontSize="19" Padding="8" ToolTip="会话选项" Content="&#xE712;"/>
+       </StackPanel>
+       <StackPanel VerticalAlignment="Center">
+        <TextBlock Name="Heading" FontWeight="SemiBold" Text="议会" FontSize="18" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="Sub" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+     </DockPanel>
+   </Border>
+   <Border Grid.Row="1" Name="Intel" Visibility="Collapsed" Background="#EDF2ED" BorderBrush="#D1DFD7" BorderThickness="0,0,0,1" Padding="16,4">
+     <DockPanel>
+       <Button Name="IntelMore" DockPanel.Dock="Right" Content="态势与点兵  ›" FontSize="12" Padding="8,5" Foreground="#226961"/>
+       <TextBlock Name="Threat" VerticalAlignment="Center" FontSize="12" Foreground="#5A6656" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+   </Border>
+   <Grid Grid.Row="2" Background="#F2F5F4">
+     <ScrollViewer Name="History" CanContentScroll="False" PanningMode="VerticalOnly" Background="Transparent" Focusable="False">
+       <StackPanel Margin="21,15,17,7">
+         <Button Name="Earlier" Visibility="Collapsed" HorizontalAlignment="Center" Foreground="#557E7F" Content="查看更早的记录" Padding="12,5" FontSize="12"/>
+         <StackPanel Name="Lines"/>
+         <StackPanel Name="Live"/>
+         <TextBlock Name="Typing" Visibility="Collapsed" Style="{StaticResource Hint}" Margin="50,3,0,13" Text="正在回复…"/>
+         <TextBlock Name="AwaitReceipt" Visibility="Collapsed" Style="{StaticResource Hint}" Margin="0,3,0,13" HorizontalAlignment="Center" Text="已发出指令，等待游戏回执…"/>
+       </StackPanel>
+     </ScrollViewer>
+     <Button Name="Bottom" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="15" Foreground="#146456" Background="White" BorderBrush="#CFDCDA" BorderThickness="1" Content="↓  回到最新" Visibility="Collapsed"/>
+   </Grid>
+   <Border Name="Notice" Grid.Row="3" Background="#E0EEE9" Padding="18,5" Visibility="Collapsed">
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Name="Dismiss" FontFamily="Segoe MDL2 Assets" Content="&#xE8BB;" FontSize="11" Padding="6"/>
+      <TextBlock Name="NoticeText" VerticalAlignment="Center" Foreground="#285E52" FontSize="12" TextWrapping="Wrap" MaxHeight="52"/>
+     </DockPanel>
+   </Border>
+   <Border Name="Composer" Grid.Row="4" Background="White" BorderThickness="0,1,0,0" BorderBrush="#D9E1E0" Padding="18,9,18,12">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="31"/><RowDefinition Height="*"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+     <DockPanel Grid.Row="0">
+       <Button Name="Style" DockPanel.Dock="Right" Content="智能识别  ▾" Foreground="#486864" FontSize="12" Padding="9,4" ToolTip="选择本条消息按讨论、自动识别或指令处理"/>
+       <StackPanel Orientation="Horizontal">
+          <Button Name="At" ToolTip="点名一位或多位成员" Content="@ 点名" Foreground="#335E5C" FontSize="13" Padding="7,4"/>
+          <Button Name="All" ToolTip="每位在席成员都回应本条消息" Content="全员发言" FontSize="13" Padding="9,4" Foreground="#335E5C"/>
+          <Button Name="Quick" Content="常用语  ▾" FontSize="13" Padding="8,4" ToolTip="插入草稿，可修改后发送"/>
+       </StackPanel>
+     </DockPanel>
+     <Grid Grid.Row="1" Margin="2,5,3,7" MinHeight="50" MaxHeight="120">
+       <TextBox Name="Draft" Style="{StaticResource Edit}" AcceptsReturn="True" TextWrapping="Wrap" Padding="2,4" Background="Transparent" BorderThickness="0" SelectionBrush="#79B9AB" FontSize="15" MaxLength="4000" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+       <TextBlock Name="Prompt" IsHitTestVisible="False" Foreground="#96A4A5" Text="发送消息或下达指令…" Margin="3,4,0,0" FontSize="14" TextWrapping="Wrap"/>
+     </Grid>
+     <DockPanel Grid.Row="2">
+       <Button Name="Send" DockPanel.Dock="Right" Content="发  送" Width="95" Padding="12,4" Style="{StaticResource Action}"/>
+       <TextBlock Name="EnterHint" DockPanel.Dock="Right" Margin="0,0,14,0" VerticalAlignment="Center" Text="Enter 发送  ·  Shift + Enter 换行" FontSize="11" Foreground="#88999B"/>
+       <Button Name="Policy" Padding="6,4" FontSize="12" HorizontalAlignment="Left" Background="#F3F6F5" Content="全自动" ToolTip="查看或调整审批策略"/>
+     </DockPanel>
+    </Grid>
+   </Border>
+   <Border Name="Layer" Grid.RowSpan="5" Background="#F6F8F7" Visibility="Collapsed">
+    <DockPanel>
+     <Border DockPanel.Dock="Top" Background="#FFFFFF" BorderBrush="#DDE5E3" BorderThickness="0,0,0,1" Padding="15,14,18,14">
+      <DockPanel>
+       <Button Name="Back" DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE72B;" ToolTip="返回会话" Padding="10,8" Margin="0,0,6,0"/>
+       <Button Name="BackText" DockPanel.Dock="Right" Content="返回会话" Foreground="#23675F"/>
+       <TextBlock Name="PageTitle" VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold"/>
+      </DockPanel>
+     </Border>
+     <Border Name="PageNotice" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="#DFEDE7" Padding="24,12">
+       <TextBlock Name="Feedback" Foreground="#236255" TextWrapping="Wrap" FontSize="13"/>
+     </Border>
+     <ScrollViewer Name="PageScroll"><StackPanel Name="Page" Margin="26,23,22,26" MaxWidth="800"/></ScrollViewer>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Grid>
+ </Border>
+</Window>

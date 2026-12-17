@@ -1,5 +1,5 @@
 -- Explicit short leases. No camera, selection or OS input changes.
-local leases={}
+local leases,released={},{}
 -- Only contacts the human alliance can currently see leave the engine.
 local function readable_contact(u,player)
     return u:is_visible_to_alliance(player) and not u:is_hidden() and
@@ -137,6 +137,7 @@ local function stop_lease(lease)
         if leases[lease.keys[i]]==lease then
             lease.planner:remove_units(u)
             leases[lease.keys[i]]=nil
+            released[lease.keys[i]]={keys=lease.keys,seq=seq}
         end
     end
     lease.released=true
@@ -147,16 +148,22 @@ local function lease_order(keys,group,enable,mission)
         local selected={}
         for _,key in ipairs(keys) do selected[key]=true end
         for _,key in ipairs(keys) do
-            if not leases[key] then return end
-            for _,k in ipairs(leases[key].keys) do if not selected[k] then return end end
+            -- The timer can expire between the command snapshot and this
+            -- tick, including during pause. Accept only our own recent,
+            -- complete release and still verify control on the next tick.
+            local record=leases[key] or released[key]
+            if not record then return end
+            -- remove_units may leave is_ai_controlled true for a few frames.
+            -- Never remove a released unit again. Check the actual ownership
+            -- of every wing in the verifier below, after removing live leases.
+            if not leases[key] and seq-record.seq>10 then return end
+            for _,k in ipairs(record.keys) do if not selected[k] then return end end
         end
-        local stopped=false
         for _,key in ipairs(keys) do
-            if leases[key] then stop_lease(leases[key]);stopped=true end
+            if leases[key] then stop_lease(leases[key]) end
         end
-        if not stopped then return end
         return function()
-            for i,key in ipairs(keys) do if leases[key] or group[i]:is_ai_controlled() then return false end end
+            for i,key in ipairs(keys) do if leases[key] or group[i]:is_ai_controlled() or group[i]:is_script_controlled() then return false end end
             return true
         end
     end
@@ -172,7 +179,7 @@ local function lease_order(keys,group,enable,mission)
     if not ap then return end
     local lease={planner=ap,units=group,keys=keys,until_seq=seq+90,mission=mission}
     local ok=pcall(function()
-        for i,u in ipairs(group) do ap:add_units(u);leases[keys[i]]=lease end
+        for i,u in ipairs(group) do ap:add_units(u);leases[keys[i]]=lease;released[keys[i]]=nil end
         if mission and mission.enemy then ap:attack_unit(mission.enemy)
         elseif mission and mission.points then ap:move_to_position(mission.points[1])
         else ap:defend_position(group[1]:position(),50) end
@@ -315,6 +322,7 @@ local function battle_tick()
         if ok then step=key elseif seq==0 then log("phase probe "..tostring(key)) end
         if step then lines[#lines+1]=row("STEP",step,"ok") end
     end
+    local entrusted,engaged=0,0
     for i=1,units:count() do
         local u=units:item(i)
         local key=string.format('%.0f',u:unique_ui_id())
@@ -326,9 +334,20 @@ local function battle_tick()
         local kills=optional(function() return u:number_of_enemies_killed() end)
         local initial=optional(function() return u:initial_number_of_men() end)
         local ammo=optional(function() return u:ammo_left() end)
-        lines[#lines+1]=row("U",key,u:type(),bit(u:is_behaviour_active("defend")),bit(can),u:number_of_men_alive(),leases[key] and (leases[key].until_seq-seq) or 0,bit(u:can_use_behaviour("defend")),bit(u:is_ai_controlled()),bit(u:is_script_controlled()),bit(optional(function() return u:is_moving() end)),bit(optional(function() return u:is_routing() end)),bit(optional(function() return u:is_in_melee() end)),x,z,integer(kills),bit(exposed),integer(initial),integer(ammo),leases[key] and leases[key].keys[1] or "-",terrain_at(u))
+        local melee=optional(function() return u:is_in_melee() end)
+        if melee and u:number_of_men_alive()>0 then engaged=engaged+1 end
+        if leases[key] then entrusted=entrusted+1 end
+        lines[#lines+1]=row("U",key,u:type(),bit(u:is_behaviour_active("defend")),bit(can),u:number_of_men_alive(),leases[key] and (leases[key].until_seq-seq) or 0,bit(u:can_use_behaviour("defend")),bit(u:is_ai_controlled()),bit(u:is_script_controlled()),bit(optional(function() return u:is_moving() end)),bit(optional(function() return u:is_routing() end)),bit(melee),x,z,integer(kills),bit(exposed),integer(initial),integer(ammo),leases[key] and leases[key].keys[1] or "-",terrain_at(u))
     end
     local visible=contacts(player,other,lines)
+    local sight
+    if visible then
+        sight=0
+        for _,u in pairs(visible) do
+            if optional(function() return u:is_valid_target() end) then sight=sight+1 end
+        end
+    end
+    native_chat.stats(sight,engaged,entrusted)
     lines[#lines+1]=row("S","6",visible and "ok" or "unknown")
     if phase~="done" then
         local collected,err=pcall(sample_ground,own,visible)

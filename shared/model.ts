@@ -13,7 +13,8 @@ export const roleSchema=z.object({
  voice:z.string().max(700), job:z.string().max(1000),scope:z.string().max(100),boss:z.string().max(80),avatar:z.number().int().min(0).max(21),seal:z.boolean().optional(),
  dept:z.string().max(80).default(''),bio:z.string().max(800),portrait:z.string().regex(/^(?:|[a-f0-9]{64})$/).default('')
 })
-export type Role=z.infer<typeof roleSchema>&{legend?:import('./legends.ts').LordEntry,id:string,archived?:boolean,exit?:string}
+export type Expertise={field:'lore'|'custom',subject:string}
+export type Role=z.infer<typeof roleSchema>&{expert?:Expertise,dialogueProfiles?:Record<string,DialogueProfile>,gallery?:string[],legend?:import('./legends.ts').LordEntry,id:string,archived?:boolean,exit?:string}
 export const brief=z.object({
  type:z.enum(['campBuild','muster','recruit','skill','stance','treaty','ruling','research','siege','cityResult','occupy','battleStep','notice','prize','march','assault','resolve','fight','endTurn','reserve','build','edict','invest','tax','hire','staff','manage','report','plan','group','guard','delegate','move','patrol','engage']),
  title:short,owner:id,target:z.string().max(180),amount:z.number().int().min(0).max(999999999),
@@ -36,7 +37,7 @@ export type PersonnelAction=
 export type SlateRow={title:string,detail:string,who?:string,avatar?:number,portrait?:string}
 export type Slate={signature:string,request:string,actions:PersonnelAction[],rows:SlateRow[],summary:string}
 export function organizationSheet(slate?:Slate){return !!slate?.actions.some(a=>a.kind==='budget'||a.kind==='attach'||a.kind==='meeting')}
-export type Order=Draft&{commandedBy?:{person:string,name:string},budgetOffice?:string,forwardedBy?:string,slate?:Slate,steward?:string,delegated?:boolean,route?:string,automation?:string,observation?:ActionObservation,id:string,room:string,turn:number,at:number,status:'pending'|'passed'|'declined'|'simulated'|'local'|'sent'|'confirmed'|'failed'|'unknown'|'returned',candidate?:Role,prior?:string,comment?:string,revisionOf?:string,result:string,session?:string,deadline?:number,doneAt?:number}
+export type Order=Draft&{releaseGroup?:string,commandedBy?:{person:string,name:string},budgetOffice?:string,forwardedBy?:string,slate?:Slate,steward?:string,delegated?:boolean,route?:string,automation?:string,observation?:ActionObservation,id:string,room:string,turn:number,at:number,status:'pending'|'passed'|'declined'|'simulated'|'local'|'sent'|'confirmed'|'failed'|'unknown'|'returned',candidate?:Role,prior?:string,comment?:string,revisionOf?:string,result:string,session?:string,deadline?:number,doneAt?:number}
 export type FieldRequest={session:string,owner:string,units:string[],policy:keyof typeof policies}
 export type Message={calls?:import('./usage.ts').ModelCall[],request?:FieldRequest,id:string,client?:string,recipients?:string[],recipientNames?:string[],discuss?:boolean,debate?:string,debateAgenda?:string,role:string,body:string,at:number,turn:number,stance?:string,source?:string,name?:string,title?:string,avatar?:number,portrait?:string,seal?:boolean}
 export type Room={id:string,consulted?:'started'|'done',mode:'council'|'private'|'team'|'battle',title:string,topic:string,members:string[],queue:string[],stage:typeof stages[number],turn:number,messages:Message[],memory:string,compressed:number,unread:number}
@@ -53,7 +54,7 @@ export type Elevation={height?:number,surface?:string}
 export type Sight=Elevation&{key:string,name:string,x:number,z:number,men:number,moving?:boolean,melee?:boolean,routing?:boolean,valid:boolean}
 export type LastSeen=Sight&{seen:number}
 export type BattleInfo={step?:keyof typeof battleSteps,result?:{verdict?:'win'|'loss'|'draw',initial?:number,remaining?:number,opposingInitial?:number,opposingRemaining?:number,duration?:string},version?:number,enemies?:Sight[],phase:string,speed?:number,quest?:string,title?:string,isQuest:boolean}
-export type Unit=Elevation&{x?:number,z?:number,initial?:number,kills?:number,ammo?:number,exposed?:boolean,leaseKey?:string,leaseSeconds?:number,men?:number,script?:boolean,moving?:boolean,routing?:boolean,melee?:boolean,key:string,name:string,guard?:boolean,active?:boolean,canGuard?:boolean,leased?:boolean,auto?:boolean}
+export type Unit=Elevation&{rosterKey?:string,x?:number,z?:number,initial?:number,kills?:number,ammo?:number,exposed?:boolean,leaseKey?:string,leaseSeconds?:number,men?:number,script?:boolean,moving?:boolean,routing?:boolean,melee?:boolean,key:string,name:string,guard?:boolean,active?:boolean,canGuard?:boolean,leased?:boolean,auto?:boolean}
 export const office=z.object({name:short,scope:z.string().max(100),job:z.string().max(500),parent:z.string().max(80),budget:z.number().int().min(0).max(999999999),notes:z.string().max(800)})
 export type Office=z.infer<typeof office>&{id:string}
 export type Group={id:string,name:string,owner:string,units:string[],job:string}
@@ -87,7 +88,9 @@ export type Treaty={visit?:string,id:string,turn:number,party:string,name:string
 export type Visit={ours?:string[],theirs?:string[],leader?:string,simple?:boolean,id:string,party:string,name:string,terms:string[],responding:boolean}
 export type Live={map?:string,resources?:import('./resources.ts').Resource[],lords?:import('./legends.ts').LordSheet,rejections?:{id:string,turn:number,party:string}[],visit?:Visit,treaties?:Treaty[],influence?:number,rulings?:Ruling[],research?:Research,targets?:RivalTown[],capture?:{id:string,region:string,name:string,review?:boolean,option?:string},notice?:GameNotice,encounters?:Encounter[],hostiles?:Hostile[],origin?:Origin,unlinked?:boolean,terrain?:Terrain,battle?:BattleInfo,control?:TurnControl,kind:'campaign'|'battle',session:string,token:string,faction:string,turn:number,at:number,seq:number,active:boolean,gold:number|null,income:number|null,towns:Town[],units:Unit[],armies?:Force[],relations?:Relation[],victories?:{key:string,turn:number,win:boolean,name:string}[]}
 export const prefs=z.object({requestUsage:z.boolean().optional(),provider:z.enum(['offline','codex','openai','compatible']),baseURL:z.string().trim().max(280).default(''),compatModel:z.string().trim().max(120).default(''),imageModel:z.string().trim().max(100).default('gpt-image-2.5-flare'),imageHost:z.enum(['codex','openai','compatible']).default('codex'),model:z.string().trim().regex(/^[A-Za-z0-9._:-]{0,90}$/),apiModel:z.string().trim().regex(/^[A-Za-z0-9._:-]{1,90}$/)})
-export type Prefs=z.infer<typeof prefs>
+export type Reasoning='low'|'medium'|'high'|'xhigh'|'max'|'ultra'
+export type DialogueProfile={model?:string,effort?:Reasoning}
+export type Prefs=z.infer<typeof prefs>&{effort?:Reasoning}
 export type MenuState={session:string,ready:boolean,request?:{id:string,file:string,stage:'sent'|'selecting'|'loading'|'matched'|'unknown'|'unlinked'|'mismatch'|'refused'|'unavailable'|'incompatible'|'version'|'cancelled'}}
 export type Status={menu?:MenuState,canBoot?:boolean,connected:boolean,match:boolean,reason:string,live:Live|null,gameDir:boolean,installed:boolean,mod?:'companion'|'missing'|'other'|'legacy'|'disabled'|'enabled'|'unknown'}
 export type ActionObservation={acceptedAt?:number,moved?:boolean,stops?:number,melee?:boolean,routed?:boolean,finished?:number,holding?:boolean}
@@ -152,7 +155,7 @@ export function impact(c:Campaign,o:Draft&Partial<Order>){
  case 'invest':return '向'+city?.name+'拨付 '+comma(o.amount)+' 金币'
  case 'move':case 'patrol':case 'engage':return (o.type==='engage'?'接敌 · 敌军 #'+o.target:o.type==='move'?'机动至 ('+o.target+')':'在 ('+o.target.split(',').slice(0,2).join(',')+') 与 ('+o.target.split(',').slice(2).join(',')+') 间巡逻')+' · 约 45 秒 · '+o.units.map(x=>'#'+x).join('、')
  case 'delegate':return (o.enable?'交给游戏 AI 以首队当前位置为中心守点，半径 50，约 45 秒后收回':'收回指定部队的临时指挥权')+' · '+o.units.map(x=>'#'+x).join('、')
- case 'guard':case 'group':return (o.type==='guard'?(o.enable?'开启':'关闭')+'守卫模式':'分配编组')+' · '+o.units.map(x=>'#'+x).join('、')
+ case 'guard':case 'group':return (o.type==='guard'?(o.enable?'开启':'关闭')+'守卫模式':o.releaseGroup?'解除编组':'分配编组')+' · '+o.units.map(x=>'#'+x).join('、')
  case 'hire':return '任命 '+o.target+' · '+o.title
  default:return o.detail||types[o.type]
  }

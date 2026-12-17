@@ -1,10 +1,11 @@
 import {checkCommander,linkedCampaign,speechOrder,recordTerritory} from './theatre.ts'
 import {discussionOnly,agendaOnly,mentions,interruptedDebate,agenda,type ChatWriter} from '../shared/chat.ts'
+import {tuning} from './tuning.ts'
 import {fieldSpeech} from './field-chat.ts'
 import {field,startField,stopField} from './director.ts'
 import {updateBattle} from './battle.ts'
 import {z} from 'zod'
-import {battleSteps,brief,id,short,impact,activeRole,engineAction,inBattle,localAction,roleSchema,office,stages,prefs,type Campaign,type Role,type Room,type Order} from '../shared/model.ts'
+import {battleSteps,brief,id,short,impact,activeRole,engineAction,inBattle,localAction,roleSchema,office,stages,type Campaign,type Role,type Room,type Order,type Prefs,type FieldRequest} from '../shared/model.ts'
 import {addMsg,addOrder,createCampaign,ensure,executeLocal,makeRoom,member,newTurn,openTurn,privateRoom,receiptMessage,role,room,uid} from './council.ts'
 import {armyNotice,authority,assign,endPost,localOffice,nominee,usable,establish,staffByDepth,reconcile} from './personnel.ts'
 import {attach,all,current,persist,put,read,settings,templates,inheritHistory,updateSavedArmies} from './db.ts'
@@ -14,7 +15,10 @@ import {departmentAccount} from '../shared/accounts.ts'
 import {armyOption} from '../shared/forces.ts'
 import {organizationSheet} from '../shared/model.ts'
 import {offer,wantsStaff} from './secretary.ts'
-import {speak,organize,setKey,setCompat,safeBase,designRole} from './ai.ts'
+import {acquaintance,applicant,canIntroduce,expertRequest,introduce} from './experts.ts'
+import type {ModelCall} from '../shared/usage.ts'
+import {speak,organize,designRole} from './ai.ts'
+import {configureWeb,looksSecret} from './providers.ts'
 import {localSave,scan} from './saves.ts'
 import {checkFile} from './resume.ts'
 import {acceptArrival,loadFromMenu,menuState,warningTicket,decideVersion} from './menu.ts'
@@ -66,6 +70,11 @@ function issue(c:Campaign,o:Order,session:string,panelPermit?:unknown){
  ensure(o.status==='passed'&&o.turn===c.turn,'该决议未获批准或回合已经变化')
  const a=role(c,o.owner)
  authority(c,a,localAction(o.type)?o.target:undefined)
+ if(o.type==='group'&&c.source==='encounter'){
+   const now=liveState()
+   ensure(now?.kind==='battle'&&match(c,now)&&now.active&&o.session===c.session,'原战场已结束或编组场次变化')
+   ensure(!field(c.id)?.units.some(k=>o.units.includes(k))&&o.units.every(k=>now.units.some(u=>u.key===k&&!u.leased)),'请先收回当前委任并核对编组')
+ }
  if(c.source!=='demo'&&engineAction(o.type)){
    ensure(!o.session||o.session===session,'提案所针对的实机场次已结束，请核对后重新拟案')
    if(o.type==='research')ensure(a.duty==='科技','本案承办人已不再担任科技官')
@@ -87,27 +96,23 @@ function issue(c:Campaign,o:Order,session:string,panelPermit?:unknown){
  }
 }
 const ids=z.array(id).min(1).max(40)
-export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter){
+// Only the in-process game adapter can supply this option. No HTTP or
+// model-supplied parameter can change the provider or grant a game seat.
+type GameSeat={prefs:Prefs,check:()=>void}
+export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter,seat?:GameSeat){
+ seat?.check()
  const b=z.record(z.string(),z.unknown()).parse(input)
  const op=short.parse(b.op)
  let focus='',hint='',who='',added:string[]=[]
+ let nativeGrant:{key:string,room:string,request:FieldRequest}|undefined
  if(op==='stopSteward'){
    revoke(id.parse(b.token))
    return {id:id.parse(b.id)}
  }
  if(op==='configure'){
-   const p=prefs.parse(b.prefs)
-   if(p.baseURL||p.provider==='compatible'||p.imageHost==='compatible')p.baseURL=safeBase(p.baseURL)
-   ensure(p.provider!=='compatible'||p.compatModel,'请指定兼容服务的文本模型')
-   const api=b.key?z.string().trim().min(10).max(1200).parse(b.key):''
-   const compat=b.compat?z.string().trim().min(1).max(1200).parse(b.compat):''
-   if(p.baseURL!==settings().baseURL||b.clearCompat===true)setCompat('')
-   if(compat)setCompat(compat)
-   if(b.clear===true)setKey('')
-   if(api)setKey(api)
-   revoke()
-   put('prefs',p)
-   return {id:id.parse(b.id)}
+   const book=id.parse(b.id)
+   configureWeb(b)
+   return {id:book}
  }
  if(op==='loadGame'||op==='joinLoad'||op==='bootGame'||op==='decideVersion'){
     const original=read(id.parse(b.id)),check=()=>{
@@ -175,7 +180,7 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
  else if(l)applyLive(c,l)
  const currentRoom=()=>room(c,id.parse(b.room))
  const end=(owner:string,target:string)=>{
-    ensure(l&&c.id===current()&&l.kind==='campaign'&&match(c,l)&&l.active&&l.turn===c.turn&&l.session===b.session&&b.turn===c.turn,'当前实机或回合已更换')
+    ensure(l&&(c.id===current()||seat&&op==='endTurn'&&owner==='chair'&&c.source==='live')&&l.kind==='campaign'&&match(c,l)&&l.active&&l.turn===c.turn&&l.session===b.session&&b.turn===c.turn,'当前实机或回合已更换')
     ensure(!all().some(x=>x.orders.some(y=>y.status==='sent')),'尚有其他指令等待游戏回执')
     ensure(!c.orders.some(o=>o.type==='endTurn'&&o.turn===c.turn&&o.status==='confirmed'&&o.session===l.session),'本回合已结束')
     const r=c.rooms.find(x=>x.mode==='council'&&x.turn===c.turn)
@@ -354,6 +359,7 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
    if(retry)ensure(prior?.id===retry&&prior.role==='chair'&&prior.turn===c.turn&&prior.recipients?.length&&
      (!prior.debate||resume),'仅可重试本会场最后一条未获答复的消息或继续当前辩论')
    const q=prior?.body||z.string().trim().max(4000).parse(b.text||'')
+   ensure(!looksSecret(q),'请在服务设置中输入密钥，不能发送到聊天。')
    const canSpeak=(id:string)=>{const a=c.roles.find(x=>x.id===id);return !!a&&!a.archived&&(!a.legend||activeRole(c,a))}
    const seated=r.members.filter(canSpeak),waiting=r.queue.filter(canSpeak)
    const tag=r.mode==='private'?{ids:[],body:q,all:false,error:''}:mentions(q,seated.map(k=>member(c,r,k)))
@@ -376,15 +382,20 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
    }
    const callOnly=!prior&&!b.discuss&&!b.revisionOf&&!b.round&&!b.everyone&&r.mode==='private'&&speakers.length===1&&
      ['秘书','组织'].includes(member(c,r,speakers[0]).duty)&&agendaOnly(tag.body)&&wantsStaff(tag.body,c)
-   const discuss=individual||!!prior?.discuss||b.discuss===true||discussionOnly(tag.body)||
+   const discuss=individual||!!prior?.discuss||b.discuss===true||discussionOnly(tag.body)||speakers.some(k=>!!member(c,r,k).expert)||
      (!q&&!scheduled&&!!r.messages.findLast(m=>m.role==='chair'&&m.turn===c.turn)?.discuss)
-   const direct=!discuss&&speakers.length===1&&!b.round&&!b.revisionOf&&l?.active&&match(c,l)&&l.turn===c.turn
-   const tactical=direct&&fieldSpeech(c,r,tag.body,selected.length?speakers[0]:undefined)
+   const search=!discuss&&!scheduled&&!b.everyone&&!b.round&&!b.revisionOf&&speakers.length===1&&r.mode!=='battle'&&c.source!=='encounter'&&expertRequest(tag.body)
+   if(search&&!selected.length&&r.mode!=='private'){
+     const contact=r.members.map(k=>member(c,r,k)).filter(a=>canIntroduce(c,a)).sort((a,b)=>Number(b.duty==='秘书')-Number(a.duty==='秘书'))[0]
+     if(contact)speakers[0]=contact.id
+   }
+   const direct=!search&&!discuss&&speakers.length===1&&!b.round&&!b.revisionOf&&l?.active&&match(c,l)&&l.turn===c.turn
+   const tactical=direct&&fieldSpeech(c,r,tag.body,selected.length?speakers[0]:undefined,!!seat)
    if(tactical)speakers[0]=tactical.owner.id
    const dispatch=direct&&!tactical&&speechOrder(c,r,tag.body,selected.length?speakers[0]:undefined)
    if(dispatch&&!selected.length&&r.members.includes(dispatch.owner.id))speakers[0]=dispatch.owner.id
    const revision=b.revisionOf?c.orders.find(o=>o.id===b.revisionOf&&o.room===r.id&&o.status==='returned'&&o.turn===c.turn&&o.slate):undefined
-   const staffing=!!(q&&!tactical&&!dispatch&&!scheduled&&(!discuss||callOnly)&&!b.everyone&&!b.round&&speakers.length===1&&c.source!=='encounter'&&r.mode!=='battle'&&(revision||wantsStaff(tag.body,c)))
+   const staffing=!!(q&&!search&&!tactical&&!dispatch&&!scheduled&&(!discuss||callOnly)&&!b.everyone&&!b.round&&speakers.length===1&&c.source!=='encounter'&&r.mode!=='battle'&&(revision||wantsStaff(tag.body,c)))
    const allowed=(a:Role)=>a.kind==='strategy'&&['秘书','组织'].includes(a.duty)&&activeRole(c,a)
    if(staffing&&!selected.length&&r.mode!=='private'){
      const seats=r.members.map(k=>member(c,r,k)).filter(allowed)
@@ -409,11 +420,20 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
    if(tactical){
      let {body,draft,request,owner}=tactical
      if(draft){
-       try{const o=addOrder(c,r,draft);o.session=c.session;hint='战术指令待批准'}
+       try{
+         const relay=r.mode==='private'&&draft.type==='group'&&owner.id!==draft.owner?owner:undefined
+         const o=addOrder(c,r,draft,undefined,relay)
+         if(tactical.releaseGroup)o.releaseGroup=tactical.releaseGroup
+         o.session=c.session;hint='战术指令待批准'
+       }
        catch(e){body=e instanceof Error?e.message:'指令需要重新核对';draft=undefined}
      }
-     const line=addMsg(c,r,owner.id,body,draft?'请示':request?'请授权':'核对','本地副官')
-     if(request)line.request=request
+     if(seat&&(draft||request))body=body.replace(/(?:请您裁定|请核对队伍并授权，确认前仍由您指挥)。$/,'')
+     const line=addMsg(c,r,owner.id,body,seat&&(draft||request)?'拟令':draft?'请示':request?'请授权':'核对','本地副官')
+     // A native grant lives in the current seat until decided. A past
+     // speech must never re-open its authorization button on the website.
+     if(request&&seat)nativeGrant={key:line.id,room:r.id,request}
+     else if(request)line.request=request
      write?.({type:'speech',role:owner.id,delta:line.body})
      added.push(line.id);reserveSlots(r,[owner.id]);break
    }
@@ -425,11 +445,41 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
      const forward=who!==draft.owner?'拟交'+dispatch.owner.name+'（'+dispatch.owner.title+'）承办。':''
      const civil=draft.type==='research'||localAction(draft.type)
      const intro=c.race==='绿皮'?'老大，俺把命令写好了。':c.race==='野兽人'?'兽王，兽群等你的话。':c.race==='高等精灵'?'殿下，已核对'+(civil?'可办事项。':'军团与地图。'):civil?'已按实情拟案。':'已按当前军情拟令。'
-     const line=addMsg(c,r,who,intro+forward+(civil||armyOption(draft.type)?'':'军团 #'+o.units[0]+' 将')+draft.detail.replace(/([^。！？…])$/,'$1。')+(c.race==='绿皮'?'干不干，老大？':c.race==='野兽人'?'你点头，我就去办。':'请您裁定。'),'请示',civil?'本地政令':'本地军令')
+     const line=addMsg(c,r,who,intro+forward+(civil||armyOption(draft.type)?'':'军团 #'+o.units[0]+' 将')+draft.detail.replace(/([^。！？…])$/,'$1。')+(seat?'':c.race==='绿皮'?'干不干，老大？':c.race==='野兽人'?'你点头，我就去办。':'请您裁定。'),seat?'拟令':'请示',civil?'本地政令':'本地军令')
      write?.({type:'speech',role:who,delta:line.body})
      added.push(line.id);reserveSlots(r,[who]);hint=(civil?'政令':'军令')+'已呈报，待你批准';break
    }
-   const p=settings()
+   const p=seat?tuning(seat.prefs,speakers.length===1?member(c,r,speakers[0]):undefined):settings()
+   if(search){
+      const by=member(c,r,speakers[0]),{hired,waiting}=acquaintance(c,search)
+      const calls:ModelCall[]=[]
+      let body='',stance='引荐',source='本地名册'
+      if(!canIntroduce(c,by))body='这件事请交给秘书或组织官，我只管本职。'
+      else if(hired){
+        who=hired.id
+        body=hired.title+' '+hired.name+' 已经在任，可直接请教。'
+      }else if(waiting){
+        body=waiting.target+' 的聘书还在批件里，暂不另拟。'
+        stance='待办'
+      }else{
+        const a=applicant(c,by,search)
+        const idea='物色一位专门答疑的原创顾问。使用本族称谓和口吻，称呼玩家为'+realm(c.race).leader+'。不要出现主席、模型、数据、读数等现代术语。不授军政实权，不虚构本局经历。姓名不超过八字。job 用一两句话写最拿手的本事，40字以内。'+(search.field==='lore'?'熟悉中古战锤各族和历史，严分传说与本局，引用资料要诚实。':'请按专长拟一个有本族特色的顾问称号。')+'招贤原话：'+tag.body
+        write?.({type:'status',text:'正在物色人选'})
+        const design=p.provider==='offline'?undefined:await designRole(p,c,a,idea,abort,calls)
+        abort.throwIfAborted()
+        seat?.check()
+        ensure(read(c.id).rev===c.rev,'期间名册已更新，未增聘人选。')
+        const o=introduce(c,r,by,a,design)
+        body=realm(c.race).leader+'，我举荐'+a.name+'担任'+o.title+'。'+a.job
+        stance='荐贤'
+        source={codex:'Codex',openai:'OpenAI API',compatible:'兼容 API',offline:'本地秘书'}[p.provider]
+        hint='已拟聘书'
+      }
+      const line=addMsg(c,r,by.id,body,stance,source)
+      if(calls.length)line.calls=calls
+      write?.({type:'speech',role:by.id,delta:body})
+      added.push(line.id);reserveSlots(r,[by.id]);break
+   }
    if(individual&&message){
      const speakerSource={codex:'Codex',openai:'OpenAI API',compatible:'兼容 API',offline:'本地规则'}[p.provider]
      const start=r.messages.indexOf(message),book=current()
@@ -469,6 +519,7 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
      const request=changed?(changed.request+'\n最新批示为'+changed.comment).slice(-4000):tag.body
      const advice=await organize(c,before,executive,tag.body,p,abort,write,changed)
      ensure(!abort.aborted,'本轮已停止')
+     seat?.check()
      ensure(read(c.id).rev===c.rev,'期间战役已更新，请按最新名册重拟')
      let tail='',made=false
      try{
@@ -477,7 +528,7 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
           ensure(depth==='keep'&&regime==='keep'&&steps.length===1&&steps[0].action==='meeting',question||'本次只办召集，请核对参会者和议题。')
        }
        const o=offer(c,r,executive.id,request,advice.arrangement,revision?.id)
-       tail=o.slate!.summary+'请您过目，批复后再办理。'
+       tail=o.slate!.summary+(seat?'':'请您过目，批复后再办理。')
        hint=organizationSheet(o.slate)?'组织方案已呈报':'任免清单已呈报';made=true
      }catch(e){
        tail=e instanceof z.ZodError?'姓名、职务或职责太长，请简化后再议。':e instanceof Error?e.message:'人事安排需进一步核实。'
@@ -491,8 +542,9 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
      added.push(line.id);reserveSlots(r,[executive.id]);break
    }
    const subject=!scheduled?q:p.provider==='offline'?'本回合有哪些变化与要务？':'按已授权的新回合例会议程，请各自汇报自上回合起的变化和要务，彼此回应。若有必要，合议一项可获批准的非军事政务卡。没有合适项目则只汇报。'
-   const answer=await speak(c,before,speakers,subject,p,abort,write,discuss,!scheduled)
+   const answer=await speak(c,before,speakers,subject,p,abort,write,discuss,!scheduled,undefined,!!seat)
    ensure(!abort.aborted,'本轮已停止')
+   seat?.check()
    const latest=read(c.id)
    ensure(latest.rev===c.rev,'期间战役已更新，已放弃旧回复，请重试')
    if(scheduled){
@@ -573,8 +625,8 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
    hint='已办理 '+approved.length+' 项议会事务';break
   }
   case 'field':{
-   ensure(c.id===current(),'仅能对当前选中的实机场次持续委任')
-   startField(c,currentRoom(),l,b)
+   ensure(seat||c.id===current(),'仅能对当前选中的实机场次持续委任')
+   startField(c,currentRoom(),l,b,!!seat)
    hint='持续指挥已启用，限本场已选部队';break
   }
   case 'stopField':{
@@ -650,6 +702,7 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
     if(prev)prev.until=c.turn
     if(op==='commission'){
       const a=role(c,id.parse(b.who));authority(c,a)
+      ensure(!a.expert,'特聘顾问只答疑，不带兵。')
       ensure(a.kind==='strategy','请选择战略官员')
       ensure(!a.legend||commandsForce(a,f),'传奇领主只能指挥本人实机所领的军团')
       const policy=z.enum(['manual','watch','request']).parse(b.policy)
@@ -727,6 +780,6 @@ export async function command(input:unknown,abort:AbortSignal,write?:ChatWriter)
   default:throw Error('未知操作')
  }
  persist(c)
- return {id:c.id,focus,hint,who,added}
+ return {id:c.id,focus,hint,who,added,nativeGrant}
 }
 

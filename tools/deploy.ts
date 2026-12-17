@@ -15,7 +15,7 @@ type Change={file:string,old?:Buffer,data?:Buffer}
 function existing(file:string){
  try{
    const st=fs.lstatSync(file)
-   if(!st.isFile()||st.size>4e6)throw Error('发现未知文件，已保留 '+file)
+   if(!st.isFile()||st.size>(path.extname(file)==='.pack'?32e6:4e6))throw Error('发现未知文件，已保留 '+file)
    return fs.readFileSync(file)
  }catch(err){if((err as NodeJS.ErrnoException).code!=='ENOENT')throw err}
 }
@@ -71,6 +71,7 @@ export function deploy(a:Assets,action:Action,catalog:(game:string)=>string=game
  let warning=''
  if(action!=='--remove'){
     if(action==='--install'){
+       if(!existing(path.join(assets,'CrownTerminal.exe'))?.length)throw Error('缺少 CrownTerminal.exe。请完整解压单机版，或从源码重新构建政务终端。')
        const pack=path.join(assets,packName)
        if(packType(pack)!=='mod')throw Error('安装包不是可开关的普通 Mod。')
        next.set(managed[0],fs.readFileSync(pack))
@@ -143,6 +144,7 @@ export function inspectInstallation(a:Assets){
    if(!workshop){
      const assigned=small(path.join(local,'CrownCouncil','companion.txt'),4096).trim().split(/\r?\n/)
      if(assigned.length!==2||[game,root].some((v,i)=>path.resolve(v).toLowerCase()!==path.resolve(assigned[i]).toLowerCase()))return '这份游戏尚未关联当前伴侣目录。若刚移动了文件，请退出游戏后点「安装 / 更新」。'
+      if(!existing(path.join(root,'artifacts','CrownTerminal.exe'))?.length)return '缺少 CrownTerminal.exe。请完整解压单机版，或从源码重新构建政务终端。'
      for(const name of managed.slice(0,3)){
        const artifact=existing(path.join(root,'artifacts',path.basename(name)))
        if(!artifact)return '伴侣文件缺失，请完整解压后重试。'

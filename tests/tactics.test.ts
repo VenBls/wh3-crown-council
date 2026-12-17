@@ -99,6 +99,42 @@ test('持续委任要明示范围，暂停期间不发包，游戏接管后可�
  ack(c.session!,release.id);pack('559-9',1,false);poll()
  assert.ok(!field(c.id));assert.equal(read(c.id).orders[0].status,'confirmed')
 })
+test('临近到期时不拆队续令，收回前重读状态并且不重发已交付的指令',async()=>{
+ const {decideWing,tickField}=await import('../server/director.ts')
+ const {orderReceipt}=await import('../server/hall.ts')
+ const {watchSummary}=await import('../server/native.ts')
+ const sid='559-10'
+ pack(sid,1);poll()
+ const c=attach()
+ put('last',c.id)
+ await action(c,{op:'field',owner:'adj',units:['1001','1002'],accept:true,policy:'defend'})
+ const plan=field(c.id)!,wing=plan.wings[0]
+ assert.deepEqual(wing.units,['1001','1002'])
+ const next=liveState()!
+ next.units[0].auto=true
+ assert.equal(decideWing(plan,wing,next),undefined)
+ next.units[0].auto=false
+ assert.deepEqual(decideWing(plan,wing,next)?.units,wing.units)
+ await action(read(c.id),{op:'stopField'})
+ const cc=read(c.id)
+ // Snapshot A still showed both wings. Snapshot B, read by publish,
+ // only shows the first lease. No stale command may be submitted.
+ for(const u of next.units){u.leased=true;u.leaseKey=u.key}
+ pack(sid,1,true)
+ assert.equal(tickField(cc,next,false),false)
+ assert(!fs.existsSync(here('command')))
+ assert.equal(field(c.id)?.phase,'stopping')
+ poll()
+ const release=read(c.id).orders[0]
+ assert.equal(release.enable,false)
+ assert.deepEqual(release.units,['1001'])
+ const wire=fs.readFileSync(here('command'),'utf8')
+ poll()
+ assert.equal(fs.readFileSync(here('command'),'utf8'),wire)
+ ack(sid,release.id);pack(sid,1,false);poll()
+ assert.equal(watchSummary(orderReceipt(read(c.id).orders[0])),'游戏已确认交还 1 队。')
+ assert(!field(c.id));assert(!fs.existsSync(here('command')))
+})
 test('切换实机场次后停止原授予，后台另建记录且不改当前选择',async()=>{
  pack('560-1',0);poll()
  const c=attach();put('last',c.id)
@@ -122,6 +158,24 @@ test('战术聊天核对编组、队长辖权、否定、重复号、交战阶�
  assert.equal(horse?.request?.policy,'flank')
  assert.deepEqual(horse?.request?.units,['1001'])
  assert.equal(horse?.request?.session,'611-4')
+ const original=c.units[1]
+ c.units[1]={...original,name:'艾里昂掠夺者 · 60 人',rosterKey:'wh2_main_hef_cav_ellyrian_reavers_0'}
+ assert.deepEqual(say('让骑兵在外围机动')?.request?.units,['1001','1002'])
+ c.units[1]={...original,name:'步行骑士 · 80 人',rosterKey:'wh_main_brt_inf_foot_squires_0'}
+ assert.deepEqual(say('让骑兵在外围机动')?.request?.units,['1001'])
+ c.units[1]=original
+ const targets=c.battle!.enemies!
+ const testTarget={...targets.find(e=>e.key==='2011')!,name:'鹰爪弩炮',x:c.units[0].x!+13,z:c.units[0].z!,men:7}
+ c.battle!.enemies=[testTarget,{...testTarget,key:'2012',valid:false}]
+ const shot=(q:string)=>fieldSpeech(c,r,q,'adj',true)
+ assert.equal(shot('让骑兵攻击鹰爪弩炮')?.draft?.target,'2011')
+ assert.match(shot('让骑兵攻击敌军鹰爪弩炮')!.body,/银盔骑士.*鹰爪弩炮/)
+ assert.doesNotMatch(shot('让骑兵在外围机动')!.body,/#1001/)
+ c.battle!.enemies.push({...testTarget,key:'2013',x:c.units[0].x!+1})
+ assert(!shot('让骑兵攻击鹰爪弩炮')?.draft)
+ assert.equal(shot('让骑兵攻击最近的鹰爪弩炮')?.draft?.target,'2013')
+ assert(!shot('让骑兵攻击最近的弓箭手')?.draft)
+ c.battle!.enemies=targets
  assert.equal(say('机动组攻击敌军 #2011','rider')?.draft?.target,'2011')
  assert.match(say('#1002 攻击敌军 #2011','rider')!.body,/指挥范围/)
  assert.deepEqual(say('本队前往（-30，75）','rider')?.draft?.units,['1001'])

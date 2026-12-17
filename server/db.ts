@@ -29,6 +29,20 @@ function get<T>(key:string,def:T):T{
 export function put(key:string,data:unknown){
  db.prepare('INSERT INTO records VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key,JSON.stringify(data))
 }
+export const nativeProfile=(route:string)=>get<unknown>('native-profile:'+route,{})
+// Keys have their own row, excluded from campaign archives. Persist credentials
+// and the endpoint together so an interrupted update cannot swap destinations.
+export const protectedKeys=()=>get<unknown>('protected-api-v1',{})
+export function commitService(p:Prefs,locked:unknown,profile?:{route:string,effort?:string}){
+ db.exec('BEGIN IMMEDIATE')
+ try{
+    put('prefs',p)
+    put('protected-api-v1',locked)
+    if(profile)put('native-profile:'+profile.route,{effort:profile.effort})
+    db.exec('COMMIT')
+ }catch(e){db.exec('ROLLBACK');throw e}
+}
+export const nativeRules=()=>get<unknown>('native-rules',{})
 export const settings=()=>prefs.parse(get('prefs',{provider:cli?'codex':'offline',model:'',apiModel:'gpt-6.3-astra'}))
 export const templates=()=>get<Role[]>('templates',cabinet('帝国').roles.map(x=>({...x,dept:'',boss:''})))
 export const list=()=>get<Summary[]>('index',[])

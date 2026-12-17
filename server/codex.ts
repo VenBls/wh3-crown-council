@@ -4,7 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {storeDir} from './paths.ts'
-import {codexDialogue} from './codex-stream.ts'
+import type {Reasoning} from '../shared/model.ts'
+import {codexDialogue,availableModels} from './codex-stream.ts'
 // Steam starts the game with its own inherited PATH, which often lacks
 // the Codex desktop CLI. Ask Windows for this user's installed package,
 // not the currently open applications or the contents of the auth store.
@@ -48,15 +49,19 @@ function spawnStatus(){
  const q=spawnSync(cli,['login','status'],{windowsHide:true,encoding:'utf8',env:env(),timeout:5000})
  return q.status===0?String(q.stdout)+String(q.stderr):''
 }
+export async function codexModels(abort:AbortSignal){
+ if(!cli||auth()!=='chatgpt')return []
+ return availableModels(cli,env(),storeDir,AbortSignal.any([abort,AbortSignal.timeout(6500)]))
+}
 // Never handle OAuth tokens. Run the installed CLI with the same user's ChatGPT login.
-export async function codexRequest(question:string,model:string,signal:AbortSignal,schema?:Record<string,unknown>,stream?:{rules:string,delta:(text:string)=>void},usage?:(raw:unknown)=>void){
+export async function codexRequest(question:string,model:string,signal:AbortSignal,schema?:Record<string,unknown>,stream?:{rules:string,delta:(text:string)=>void},usage?:(raw:unknown)=>void,effort:Reasoning='low'){
  if(!cli)throw Error('找不到 Codex CLI，请安装后重启议会服务')
  if(auth(true)!=='chatgpt')throw Error('未检测到 ChatGPT 登录。请在本机 Codex 中使用 ChatGPT 登录，或手动切换服务。不会改用付费 API。')
  const dir=path.join(storeDir,'inference',randomUUID())
  fs.mkdirSync(dir,{recursive:true})
  try{
-   if(stream&&schema)return await codexDialogue(cli,env(),dir,stream.rules,question,model,schema,signal,stream.delta,usage)
-   const args=['exec','--ignore-user-config','--skip-git-repo-check','--ephemeral','--sandbox','read-only','--disable','shell_tool','--disable','plugins','--disable','multi_agent','--disable','unified_exec','-c','web_search="disabled"','-c','model_reasoning_effort="low"','--color','never','--json']
+   if(stream&&schema)return await codexDialogue(cli,env(),dir,stream.rules,question,model,schema,signal,stream.delta,usage,effort)
+   const args=['exec','--ignore-user-config','--skip-git-repo-check','--ephemeral','--sandbox','read-only','--disable','shell_tool','--disable','plugins','--disable','multi_agent','--disable','unified_exec','-c','web_search="disabled"','-c','model_reasoning_effort='+JSON.stringify(effort),'--color','never','--json']
    if(schema){
      fs.writeFileSync(path.join(dir,'format.json'),JSON.stringify(schema))
      args.push('--disable','image_generation','--output-schema','format.json','-o','answer.json')

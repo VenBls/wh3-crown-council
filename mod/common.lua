@@ -5,10 +5,10 @@ local function now()
     if os and os.time then return os.time() end
     return 0
 end
-local function read(path)
+local function read(path,limit)
     local f = io.open(path, "r")
     if not f then return "" end
-    local s = f:read(4096)
+    local s = f:read(limit or 4096)
     f:close()
     return s or ""
 end

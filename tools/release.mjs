@@ -40,7 +40,7 @@ const common=dir=>{
 function sources(dir){
  common(dir)
  for(const file of ['.gitignore','README.md','README.zh-CN.md','docs/atlas.png','index.html','package-lock.json','tsconfig.json','vite.config.ts','docs/发布检查.md','docs/单机版使用说明.md','启动议会.cmd','停止议会.cmd'])copy(dir,file)
- for(const file of ['atlas.mjs','badge.mjs','pack.mjs','portal.mjs','local-portal.lua','CouncilSetup.cs','CrownCouncil.cs','release.mjs','release-utils.mjs','verify-release.mjs'])copy(dir,'tools/'+file)
+ for(const file of ['atlas.mjs','badge.mjs','chat-ui.mjs','desk-art.mjs','pack.mjs','portal.mjs','local-portal.lua','local-paste.lua','CouncilSetup.cs','CrownCouncil.cs','CrownTerminal.cs','Terminal.xaml','TerminalPages.cs','TerminalChat.cs','release.mjs','release-utils.mjs','verify-release.mjs'])copy(dir,'tools/'+file)
  copyGroup(dir,'mod',/^[a-z][\w-]*\.lua$/i)
  copyGroup(dir,'src',/^(?!(?:lysean|annals|embers)\.)[a-z][\w-]*\.(?:tsx?|css)$/i)
  copyGroup(dir,'public',/^(?:seal\.svg|art\/[a-z0-9_/-]+\.webp)$/i)
@@ -54,7 +54,7 @@ function sources(dir){
 async function standalone(dir,tmp){
  common(dir)
  copy(dir,'artifacts/CouncilSetup.exe','王冠议会.exe')
- for(const file of ['artifacts/CrownCouncil.exe','artifacts/crown_council_v1.pack','artifacts/crown_council_v1.png','dist/index.html','dist/seal.svg','dist/atlas.html','dist/atlas.js','dist/atlas.css'])copy(dir,file)
+ for(const file of ['artifacts/CrownCouncil.exe','artifacts/CrownTerminal.exe','artifacts/crown_council_v1.pack','artifacts/crown_council_v1.png','dist/index.html','dist/seal.svg','dist/atlas.html','dist/atlas.js','dist/atlas.css'])copy(dir,file)
  copyGroup(dir,'dist/assets',/^[\w-]+\.(?:js|css)$/)
  copyGroup(dir,'dist/art',/^[a-z0-9_/-]+\.webp$/i)
  write(dir,'先读我.txt','\ufeff'+load('docs/单机版使用说明.md').toString().replace(/\r?\n/g,'\r\n'))
@@ -94,7 +94,9 @@ try{
     if(flavor==='source')sources(dir)
     else if(flavor==='win-x64')await standalone(dir,tmp)
     const count=flavor==='workshop'?2:manifest(dir,flavor)
-    exec(tar,['-a','-cf',zip,'-C',dir,'.'],tmp)
+    // Windows bsdtar defaults to the local code page. Mark entry names as
+    // UTF-8 so 王冠议会.exe and the Chinese manuals survive on other locales.
+    exec(tar,['-a','-cf',zip,'--options','zip:hdrcharset=UTF-8','-C',dir,'.'],tmp)
     outputs.push({file,hash:sha(zip),count,size:fs.statSync(zip).size})
  }
  for(const {file} of outputs)fs.copyFileSync(join(tmp,file),join(release,file))

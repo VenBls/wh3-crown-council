@@ -200,13 +200,13 @@ function Model(){
  <div className="pair">
  <Field label="绘图服务"><select value={p.imageHost} onChange={e=>set({...p,imageHost:e.target.value as typeof p.imageHost})}><option value="codex">Codex · 当前登录</option><option value="openai">OpenAI Images</option><option value="compatible">兼容 Images</option></select></Field>
  {p.imageHost==='codex'?<small>自动使用 Codex 内置绘图工具。不使用 API Key。</small>:<Field label="绘图模型"><input value={p.imageModel} onChange={e=>set({...p,imageModel:e.target.value})}/></Field>}</div>
- {(p.provider==='openai'||p.imageHost==='openai'||hasKey)&&<Field label="OpenAI API Key" tip="只向 api.openai.com 发送。留空保留当前设置。"><input type="password" autoComplete="new-password" value={key} placeholder={hasKey?'已设置，留空保留':'sk-…'} onChange={e=>input(e.target.value)}/>{hasKey&&<span className="line"><input type="checkbox" checked={clear} onChange={e=>erase(e.target.checked)}/>清除内存中的官方密钥</span>}</Field>}
+ {(p.provider==='openai'||p.imageHost==='openai'||hasKey)&&<Field label="OpenAI API Key" tip="只向 api.openai.com 发送。留空保留当前设置。"><input type="password" autoComplete="new-password" value={key} placeholder={hasKey?'已设置，留空保留':'sk-…'} onChange={e=>input(e.target.value)}/>{hasKey&&<span className="line"><input type="checkbox" checked={clear} onChange={e=>erase(e.target.checked)}/>清除本机官方密钥</span>}</Field>}
  {(p.provider==='compatible'||p.imageHost==='compatible'||hasCompat)&&<div className="box">
  <Field label="兼容服务 Base URL" tip="须支持 /chat/completions，绘图另需 /images/generations 返回 b64_json。更换地址会清除旧密钥。"><input type="url" placeholder="https://example.com/v1" required={p.provider==='compatible'||p.imageHost==='compatible'} value={p.baseURL} onChange={e=>set({...p,baseURL:e.target.value,requestUsage:false})}/></Field>
  <div className="pair"><Field label="兼容文本模型"><input required={p.provider==='compatible'} value={p.compatModel} onChange={e=>set({...p,compatModel:e.target.value})}/></Field><Field label="独立密钥"><input value={compat} type="password" autoComplete="new-password" placeholder={hasCompat?'留空保留':'本地无密钥服务可留空'} onChange={e=>token(e.target.value)}/></Field></div>
  {p.provider==='compatible'&&<><label className="line"><input type="checkbox" checked={!!p.requestUsage} onChange={e=>set({...p,requestUsage:e.target.checked})}/>请求流式用量回执</label><small>需要兼容服务支持 stream_options.include_usage。若开启后请求失败，请关闭此项。</small></>}
  {hasCompat&&<label className="line"><input type="checkbox" checked={clearCompat} onChange={e=>eraseCompat(e.target.checked)}/>清除兼容服务密钥</label>}</div>}
- <small>网页填写的密钥只在服务端内存中保存，重启后需重新设置。联网时会向所选服务发送本次会议所需的游戏摘要、人设及对话，绘图只发送人物描述。仅手动选用 API 时按该服务的价格收费。Codex 不会自动改用 API。</small>
+ <small>密钥由本机 Windows 账户加密保存，重启后可继续使用。联网时会向所选服务发送本次会议所需的游戏摘要、人设及对话，绘图只发送人物描述。仅手动选用 API 时按该服务的价格收费。Codex 不会自动改用 API。</small>
  <Submit>保存配置</Submit></form></Modal>
 }
 function Bridge(){

@@ -1,14 +1,20 @@
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
+import type {Reasoning} from '../shared/model.ts'
+
+const identity={clientInfo:{name:'crown_council',title:'王冠议会',version:'1.0.0'},capabilities:{experimentalApi:false}}
+function stdio(cli:string,env:NodeJS.ProcessEnv,cwd:string){
+ const denied=['shell_tool','plugins','multi_agent','unified_exec','image_generation','hooks','apps','computer_use','memories','code_mode']
+ const args=['app-server','--listen','stdio://',...denied.flatMap(x=>['--disable',x]),'-c','web_search="disabled"','-c','mcp_servers={}','-c','project_doc_max_bytes=0']
+ return spawn(cli,args,{env,cwd,stdio:['pipe','pipe','ignore'],windowsHide:true})
+}
 
 // A short-lived stdio channel to the installed CLI. OAuth remains under CLI
 // control. No listener, daemon, workspace access, or fallback to an API key.
-export function codexDialogue(cli:string,env:NodeJS.ProcessEnv,cwd:string,rules:string,input:string,model:string,schema:Record<string,unknown>,signal:AbortSignal,delta:(s:string)=>void,usage?:(data:unknown)=>void){
+export function codexDialogue(cli:string,env:NodeJS.ProcessEnv,cwd:string,rules:string,input:string,model:string,schema:Record<string,unknown>,signal:AbortSignal,delta:(s:string)=>void,usage?:(data:unknown)=>void,effort:Reasoning='low'){
  return new Promise<string>((resolve,reject)=>{
    signal.throwIfAborted()
-   const denied=['shell_tool','plugins','multi_agent','unified_exec','image_generation','hooks','apps','computer_use','memories','code_mode']
-   const args=['app-server','--listen','stdio://',...denied.flatMap(x=>['--disable',x]),'-c','web_search="disabled"','-c','mcp_servers={}','-c','project_doc_max_bytes=0']
-   const child=spawn(cli,args,{env,cwd,stdio:['pipe','pipe','ignore'],windowsHide:true})
+   const child=stdio(cli,env,cwd)
    const lines=createInterface({input:child.stdout,crlfDelay:Infinity})
    let thread='',turn='',done=false,requested=false,item='',text='',answer=''
    function finish(err?:Error){
@@ -53,7 +59,7 @@ export function codexDialogue(cli:string,env:NodeJS.ProcessEnv,cwd:string,rules:
          thread=ev.result?.thread?.id
          if(!thread||ev.result.modelProvider!=='openai')return finish(Error('未核实 Codex 的 OpenAI 对话渠道。'))
          requested=true
-         send('turn/start',4,{threadId:thread,input:[{type:'text',text:input,text_elements:[]}],effort:'low',outputSchema:schema,approvalPolicy:'never',sandboxPolicy:{type:'readOnly',networkAccess:false}})
+         send('turn/start',4,{threadId:thread,input:[{type:'text',text:input,text_elements:[]}],effort,outputSchema:schema,approvalPolicy:'never',sandboxPolicy:{type:'readOnly',networkAccess:false}})
        }else if(ev.id===4)turn=ev.result?.turn?.id
        else if(requested&&thread===p?.threadId&&(!turn||!(p.turnId||p.turn?.id)||turn===(p.turnId||p.turn.id))){
          if(ev.method==='thread/tokenUsage/updated'&&turn&&p.turnId===turn){
@@ -73,6 +79,57 @@ export function codexDialogue(cli:string,env:NodeJS.ProcessEnv,cwd:string,rules:
        }
      }catch{return finish(Error('Codex 对话数据不完整，本轮未提交提案。'))}
    })
-   send('initialize',1,{clientInfo:{name:'crown_council',title:'王冠议会',version:'1.0.0'},capabilities:{experimentalApi:false}})
+   send('initialize',1,identity)
+ })
+}
+
+export type ModelChoice={model:string,efforts:string[],primary:boolean}
+// Read only the picker metadata. Never open a thread or submit game data.
+export function availableModels(cli:string,env:NodeJS.ProcessEnv,cwd:string,signal:AbortSignal){
+ return new Promise<ModelChoice[]>(resolve=>{
+   if(signal.aborted)return resolve([])
+   const child=stdio(cli,env,cwd)
+   const lines=createInterface({input:child.stdout,crlfDelay:Infinity})
+   let finished=false
+   function close(list:ModelChoice[]=[]){
+     if(finished)return
+     finished=true
+     signal.removeEventListener('abort',fail)
+     lines.close()
+     child.stdin.end()
+     if(child.exitCode===null&&!child.killed)child.kill()
+     resolve(list)
+   }
+   const fail=()=>close()
+   child.on('error',fail)
+   child.stdin.on('error',fail)
+   child.on('close',fail)
+   signal.addEventListener('abort',fail,{once:true})
+   const send=(method:string,id?:number,params?:unknown)=>child.stdin.write(JSON.stringify({method,id,params})+'\n')
+   lines.on('line',line=>{
+     if(finished)return
+     try{
+       const ev=JSON.parse(line)
+       if(ev.error||ev.method&&ev.id!=null)return fail()
+       if(ev.id===1){
+          send('initialized')
+          send('model/list',2,{includeHidden:false,limit:80})
+       }else if(ev.id===2){
+          const choices:ModelChoice[]=[]
+          for(const entry of ev.result.data){
+            const model=entry.model||entry.id
+            if(entry.hidden||typeof model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,89}$/.test(model))continue
+            const efforts:string[]=[]
+            for(const e of entry.supportedReasoningEfforts||[]){
+              const effort=e.reasoningEffort||e.effort||e
+              if(typeof effort==='string'&&/^(?:low|medium|high|xhigh|max|ultra)$/.test(effort))efforts.push(effort)
+            }
+            choices.push({model,efforts,primary:!!entry.isDefault})
+          }
+          close(choices)
+       }
+     }catch{fail()}
+   })
+   send('initialize',1,identity)
  })
 }

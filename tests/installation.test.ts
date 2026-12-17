@@ -21,6 +21,7 @@ function fixture(){
  }
  fs.writeFileSync(path.join(art,packName),pack(3));fs.writeFileSync(path.join(art,packName.replace('.pack','.png')),'preview')
  fs.writeFileSync(path.join(art,'CrownCouncil.exe'),'launcher')
+ fs.writeFileSync(path.join(art,'CrownTerminal.exe'),'desktop')
  fs.writeFileSync(path.join(root,'package.json'),'{"version":"0.9"}')
  fs.writeFileSync(path.join(game,'Warhammer3.exe'),'')
  const row={uuid:packName,packfile:file,game:'warhammer3',active:true}
@@ -95,6 +96,21 @@ test('管理器开关与文件完整性分开反馈，迁移、失联、缺件�
  assert.equal(check(),'')
  fs.writeFileSync(f.file,f.pack(3))
  assert.match(check(),/同时启用/)
+})
+test('终端被移走时安装器能诊断，提前停止更新，并仍可干净移除',()=>{
+ const f=fixture()
+ try{
+   f.run('--install')
+   const terminal=path.join(f.root,'artifacts','CrownTerminal.exe')
+   const before=fs.readFileSync(f.file)
+   fs.unlinkSync(terminal)
+   assert.match(inspectInstallation(f),/缺少 CrownTerminal/)
+   assert.throws(()=>f.run('--install'),/缺少 CrownTerminal/)
+   assert.deepEqual(fs.readFileSync(f.file),before)
+   f.run('--remove')
+   assert(!fs.existsSync(f.file))
+   f.keep()
+ }finally{fs.rmSync(f.base,{recursive:true,force:true})}
 })
 test('管理器的路径、游戏、开关与唯一条目必须同时匹配',()=>{
  const {row,game}=fixture()

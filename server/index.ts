@@ -10,6 +10,9 @@ import {auth} from './codex.ts'
 import {apiKey,cli,compatKey,illustrate} from './ai.ts'
 import {applyLive,status,liveState} from './bridge.ts'
 import {loadPending} from './menu.ts'
+import {nativeMailbox} from './native.ts'
+import {terminalListener} from './terminal-link.ts'
+import {restoreService} from './providers.ts'
 import {enter,watchWorkshop} from './portal.ts'
 import {decode,digest,maxSave,previewSaves,scan} from './saves.ts'
 import {folioIndex} from './folios.ts'
@@ -43,10 +46,19 @@ async function body(req:http.IncomingMessage,limit=100000){
 const formats:Record<string,string>={'.css':'text/css','.html':'text/html','.js':'text/javascript','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png'}
 const avatarDir=path.join(storeDir,'portraits')
 fs.mkdirSync(avatarDir,{recursive:true})
+restoreService()
 seed()
 const checkWorkshop=watchWorkshop(managed,port)
 setInterval(()=>{try{poll();checkWorkshop?.()}catch(e){console.warn('轮询暂缓',String(e).slice(0,120))}},850).unref()
 const inFlight=new Set<string>()
+let stopDesktop:(()=>void)|undefined
+if(port===37831||process.env.WH3_ROOT&&process.env.COUNCIL_HOME){
+ const tick=nativeMailbox(inFlight)
+ const desktop=process.platform==='win32'?terminalListener(inFlight):undefined
+ stopDesktop=desktop?.stop
+ if(desktop)setInterval(()=>{try{desktop()}catch{/* loading screen or locked heartbeat */}},250).unref()
+ setInterval(()=>{try{tick()}catch{/* a scene transition or a shared mailbox may be in flight */}},240).unref()
+}
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -70,6 +82,7 @@ const server=http.createServer(async(req,res)=>{
      ensure(req.method==='POST'&&managed&&!!admin&&req.headers['x-council-control']===admin,'本机服务控制凭据不匹配')
      ensure(!inFlight.size&&!loadPending()&&!liveState()&&!list().some(r=>field(r.id)||read(r.id).orders.some(o=>o.status==='sent')),'仍连接游戏、发言中或有未完成的操作，请稍后再停服')
      json({stopped:true})
+     stopDesktop?.()
      server.close()
      return
    }

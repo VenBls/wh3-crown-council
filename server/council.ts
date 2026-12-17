@@ -58,9 +58,15 @@ export function addOrder(c:Campaign,r:Room,d:Draft,nomination?:Role,via?:Role){
  ensure(!['treaty','cityResult','occupy','battleStep','prize','notice','ruling','resolve','fight'].includes(d.type),'战斗与事件选择须由主席在当前实机窗口确认')
  ensure(d.type!=='endTurn','结束回合只能由主席在专用入口确认')
  const a=role(c,d.owner)
+ ensure(!a.expert,'特聘顾问只答疑，军政事务请交给秘书。')
  authority(c,a,localAction(d.type)?d.target:undefined)
  ensure(r.stage!=='休会','该会议已归档')
- if(via){
+ if(via&&d.type==='group'){
+   ensure(c.source==='encounter'&&!c.multi&&c.session&&r.mode==='private'&&r.members.length===1&&
+     via===role(c,r.members[0])&&via.kind==='battle'&&via.duty==='副官'&&a.kind==='battle'&&a.duty==='队长'&&
+     c.rooms.some(x=>x.mode==='battle'&&x.turn===c.turn&&x.members.includes(a.id)),'只能由随军副官向当前军议队长分兵')
+   authority(c,via)
+ }else if(via){
    ensure(c.source==='live'&&!c.multi&&c.session&&r.mode==='private'&&r.members.length===1&&
      via===role(c,r.members[0])&&via.duty==='秘书'&&via.kind==='strategy'&&a!==via&&a.kind==='strategy'&&
      !/^[rp]:/.test(via.scope)&&!c.offices.some(x=>x.id===via.dept&&/^[rp]:/.test(x.scope)),'转办人须为当前会话的全境秘书')
@@ -101,6 +107,7 @@ export function addOrder(c:Campaign,r:Room,d:Draft,nomination?:Role,via?:Role){
  if(d.type==='tax')ensure(c.towns.some(t=>t.key===d.target&&t.exempt!==undefined&&t.exempt!==d.enable),'税制未核实或已经处于该状态')
  const o:Order={...d,id:uid(),room:r.id,turn:c.turn,at:Date.now(),status:'pending',result:''}
  if(via)o.forwardedBy=via.id
+ if(d.type==='group'&&c.source==='encounter')o.session=c.session
  if(d.type==='build'||d.type==='campBuild'||d.type==='invest')o.budgetOffice=a.dept
  if(c.source==='live'&&localAction(d.type))o.session=c.session
  if(armyOption(d.type)){
@@ -225,11 +232,27 @@ export function executeLocal(c:Campaign,o:Order){
    o.status='local'
  }else if(o.type==='reserve'){
    c.reserve=o.amount;result='议会保留金调整为 '+comma(c.reserve)+' 金币。该政策约束议会预算，不锁定游戏资金。'
+ }else if(o.type==='hire'&&o.candidate?.expert){
+   const a=o.candidate
+   ensure(['秘书','组织'].includes(person.duty)&&person.kind==='strategy'&&!person.expert&&person.dept===a.dept&&
+     !/^[rp]:/.test(person.scope)&&!dep?.scope.match(/^[rp]:/)&&a.kind==='strategy'&&a.duty==='自定义'&&
+     a.boss===person.id&&a.title===o.title&&a.name===o.target&&!c.roles.some(x=>x.id===a.id||!x.archived&&(x.name===a.name||x.dept===a.dept&&x.title===a.title)),
+     '承办人或人选已有变动，请重新引荐。')
+   const hired=structuredClone(a)
+   c.roles.push(hired)
+   if(a.dept)c.tenures.push({id:uid(),office:a.dept,person:a.id,post:a.title,from:c.turn,reason:'特聘'})
+   privateRoom(c,a.id)
+   result='已延请'+a.name+'担任'+a.title+'。可单独请教。'
  }else if(o.type==='hire'){
    ensure(!c.roles.some(a=>!a.archived&&a.name===o.target),'同名人员已在任')
    const title=o.title.replace(/^任命/,'').replace(o.target,'').replace(/^[为作· ]+/,'').slice(0,60)||(person.kind==='battle'?'队长':'地方官')
    c.roles.push({...defaultSeat(person.kind),name:o.target,boss:o.owner,title,id:uid(),job:o.detail,scope:o.detail.slice(0,95)||person.scope,dept:person.dept,duty:person.kind==='battle'?'队长':'地方',voice:'向直属上级负责，发言务实，遇到越权指令先说明疑虑。'})
    result='议会已任命'+o.target+'担任'+title+'，向'+person.name+'汇报。'
+ }else if(o.type==='group'&&o.releaseGroup){
+   const g=c.groups.find(g=>g.id===o.releaseGroup)
+   ensure(g&&g.owner===o.owner&&g.units.join(',')===o.units.join(',')&&!g.units.some(k=>c.units.some(u=>u.key===k&&u.leased)),'编组已经变化或仍有部队在执行委任。')
+   c.groups=c.groups.filter(x=>x.id!==g.id)
+   result='已解散「'+g.name+'」，原编组职责已解除。'
  }else if(o.type==='group'){
    ensure(o.units.every(k=>c.units.some(u=>u.key===k)),'部队已离场')
    ensure(!c.groups.some(g=>g.units.some(k=>o.units.includes(k))),'部队已交给其他编组，请先在战术厅收回')

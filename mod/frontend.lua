@@ -172,7 +172,8 @@ local function menu_tick()
     local root=ui()
     if menu(root) then stable=stable+1 else stable=0 end
     local ready=stable>=3
-    crown_entry(root and visible(find_uicomponent(root,"main")) and not visible(find_uicomponent(root,"load_save_game")))
+    local home=root and find_uicomponent(root,"main")
+    crown_entry(visible(home) and visible(find_uicomponent(home,"button_campaign")) and visible(find_uicomponent(home,"button_battle")) and not visible(find_uicomponent(root,"load_save_game")))
     announce(ready)
     if not ready then return end
     local line=read("crown_load.tsv")
@@ -215,7 +216,7 @@ local function schedule()
     scheduled=true
     tm:repeat_real_callback(safe(menu_tick),550,"crown_frontend_load_v1")
 end
-log("menu v9.7")
+log("menu v10.0")
 if core.add_listener then
     core:add_listener("crown_load_screen","FrontendScreenTransition",true,safe(function(ctx)
         log("screen "..tostring(ctx.string):sub(1,65))

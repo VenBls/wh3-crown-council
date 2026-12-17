@@ -182,7 +182,9 @@ local function campaign_tick()
     if contested or notice or visit then phase="blocked" end
     lines[#lines+1]=row("T",phase,count,notification,title)
     if seq==0 then log("campaign "..f:name().." regions "..#lines.." token "..loaded) end
-    emit(f:name(),m:turn_number(),loaded,active,f:treasury(),f:net_income(),lines,
+    local gold,net=f:treasury(),f:net_income()
+    native_chat.stats(tostring(gold),(net>0 and "+" or "")..tostring(net))
+    emit(f:name(),m:turn_number(),loaded,active,gold,net,lines,
         witnessed(command_handler(capture,contested,active,notice,f,owned,visit),f,owned),contested or visit)
 end
 cm:add_loading_game_callback(function(ctx)
@@ -211,7 +213,7 @@ local function pulse()
 end
 cm:add_first_tick_callback(function()
     if cm:is_multiplayer() then return end
-    log("first tick v9.7")
+    log("first tick v10.0")
     optional(watch_lords)
     optional(watch_encounters)
     optional(watch_rulings)

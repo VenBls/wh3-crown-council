@@ -72,6 +72,7 @@ function perform(c:Campaign,a:PersonnelAction){
       ensure(c.armies.some(f=>f.key===key),'该军团已离开名册')
       const officer=role(c,a.assignment.who)
       authority(c,officer)
+      ensure(!officer.expert,'特聘顾问只答疑，不带兵。')
       ensure(!officer.legend||c.armies.some(f=>f.key===key&&commandsForce(officer,f)),'传奇领主只能受托于本人统率的军团')
       c.commissions.push({...a.assignment})
     }
